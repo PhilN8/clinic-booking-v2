@@ -1,34 +1,46 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Clinic Booking System (Laravel for Go)
 
-## About Laravel
+A clinic appointment booking system built with **Laravel for Go** (`go.laravel.com`), **PostgreSQL**, and an **Inertia v3 + React + TypeScript + Tailwind** patient interface.
 
-Laravel for Go is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+## System Design
 
-- [Simple, fast routing engine](https://laravel.com/go/docs/routing).
-- Expressive [request validation](https://laravel.com/go/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/go/docs/session) and [cache](https://laravel.com/go/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/go/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/go/docs/migrations).
-- [Robust background job processing](https://laravel.com/go/docs/queues).
-- [Concurrent task management](https://laravel.com/go/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/go/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/go/docs/broadcasting).
-- Modern full-stack frontend integration with [Inertia](https://laravel.com/go/docs/inertia).
+### Domain & Time Model
+- The clinic operates in a single fixed timezone configured via `CLINIC_TZ` (default `Africa/Nairobi`, UTC+03:00, no DST), with `time/tzdata` embedded in the binary.
+- Appointment dates and start/end times are stored as naive wall-clock `DATE` and `TIME` values in the clinic timezone. Audit columns (`created_at`, `cancelled_at`) are stored as `TIMESTAMPTZ` in UTC.
+- Every appointment has a fixed 30-minute duration (`end_time = start_time + 30 minutes`).
+- Slots are generated on a 30-minute grid anchored at each doctor's `start_working_hour`. Bookings and `GET /api/doctors/{id}/availability` both enforce a 1-hour minimum lead time (`start >= now + 1h`).
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+### Double-Booking & Concurrency
+- **No read-then-write checks:** `POST /api/appointments` never runs a `SELECT` before `INSERT` to check availability. Instead, it attempts the `INSERT` directly and relies on the PostgreSQL partial unique index:
+  `CREATE UNIQUE INDEX appointments_no_double_booking ON appointments (doctor_id, appointment_date, start_time) WHERE status <> 'cancelled'`.
+  A unique-violation maps to HTTP `409 SLOT_TAKEN`.
+- **Automatic slot release:** Cancelling sets `status = 'cancelled'`, which immediately removes the row from the partial unique index.
+- **Atomic rescheduling:** `PATCH /api/appointments/{id}/reschedule` runs in one PostgreSQL transaction using `SELECT ... FROM appointments WHERE id = $1 FOR UPDATE`, re-checks status and start time under the row lock, cancels the original row (`cancellation_reason = 'rescheduled'`), and inserts the new row with `rescheduled_from_id`. Any failure rolls back so the original booking stays `booked`.
 
-## Learning Laravel
+### Key Decisions & Trade-offs
+- **Laravel for Go + Inertia React:** Uses `routes/api.go` under `/api/...` for the JSON API and `routes/web.go` for Inertia React pages, keeping business logic in `actions/` and HTTP concerns in lean resource `handlers/`.
+- **Public patient flow (non-goal: auth):** Authentication and authorization are omitted per scope; the Inertia UI includes a patient switcher for the two seeded patients.
+- **7-day single shift:** Doctors work all 7 days with one daily window (`start_working_hour` to `end_working_hour`).
 
-Laravel for Go has extensive and thorough [documentation](https://laravel.com/go/docs), making it a breeze to get started with the framework. If you're new to Laravel for Go, start with the [installation guide](https://laravel.com/go/docs/installation).
+## API & OpenAPI
+- JSON API endpoints live under `/api/...` (`/api/doctors`, `/api/doctors/{id}`, `/api/doctors/{id}/availability`, `/api/appointments`, `/api/appointments/{id}/cancel`, `/api/appointments/{id}/reschedule`, `/api/patients/{id}/appointments`, `/api/healthz`).
+- Laravel's built-in health route `/up` is also enabled.
+- OpenAPI 3.1 specification is embedded and served at `/openapi.json`, with a browsable reference at `/docs`.
 
-## Code of Conduct
+## Running Locally
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-Laravel for Go is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+1. Start PostgreSQL:
+   ```sh
+   docker compose up -d
+   ```
+2. Configure `.env` (copy from `.env.example`) with `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/clinic_booking?sslmode=disable`.
+3. Run migrations and start the server:
+   ```sh
+   go run . migrate
+   npm run build
+   go run . serve
+   ```
+4. Run unit, OpenAPI drift, and feature tests:
+   ```sh
+   go test ./...
+   ```
