@@ -1,0 +1,405 @@
+package actions
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+
+	"app/models"
+	"app/services"
+)
+
+const appointmentColumns = `id, doctor_id, patient_id,
+	to_char(appointment_date, 'YYYY-MM-DD') AS appointment_date,
+	to_char(start_time, 'HH24:MI') AS start_time,
+	to_char(end_time, 'HH24:MI') AS end_time,
+	status, cancellation_reason, cancelled_at, created_at, rescheduled_from_id`
+
+const doctorColumns = `id, name,
+	to_char(start_working_hour, 'HH24:MI') AS start_working_hour,
+	to_char(end_working_hour, 'HH24:MI') AS end_working_hour`
+
+func ListDoctors(ctx context.Context) ([]models.Doctor, error) {
+	doctors, err := db.Select[models.Doctor](ctx, "SELECT "+doctorColumns+" FROM doctors ORDER BY id")
+	if err != nil {
+		return nil, fmt.Errorf("list doctors: %w", err)
+	}
+	return doctors, nil
+}
+
+func ListPatients(ctx context.Context) ([]models.Patient, error) {
+	patients, err := db.Select[models.Patient](ctx, "SELECT id, name FROM patients ORDER BY id")
+	if err != nil {
+		return nil, fmt.Errorf("list patients: %w", err)
+	}
+	return patients, nil
+}
+
+func GetDoctor(ctx context.Context, id int64) (models.Doctor, error) {
+	if id <= 0 {
+		return models.Doctor{}, ErrInvalidRequest("doctor id must be a positive integer")
+	}
+
+	doctor, err := db.SelectOne[models.Doctor](ctx, "SELECT "+doctorColumns+" FROM doctors WHERE id = ?", id)
+	if db.IsNotFound(err) {
+		return models.Doctor{}, NewAPIError(http.StatusNotFound, CodeDoctorNotFound, fmt.Sprintf("doctor %d not found", id), map[string]any{"doctor_id": id})
+	}
+	if err != nil {
+		return models.Doctor{}, fmt.Errorf("get doctor %d: %w", id, err)
+	}
+
+	return doctor, nil
+}
+
+func GetPatient(ctx context.Context, id int64) (models.Patient, error) {
+	if id <= 0 {
+		return models.Patient{}, ErrInvalidRequest("patient id must be a positive integer")
+	}
+
+	patient, err := db.SelectOne[models.Patient](ctx, "SELECT id, name FROM patients WHERE id = ?", id)
+	if db.IsNotFound(err) {
+		return models.Patient{}, NewAPIError(http.StatusNotFound, CodePatientNotFound, fmt.Sprintf("patient %d not found", id), map[string]any{"patient_id": id})
+	}
+	if err != nil {
+		return models.Patient{}, fmt.Errorf("get patient %d: %w", id, err)
+	}
+
+	return patient, nil
+}
+
+func GetDoctorAvailability(ctx context.Context, doctorID int64, dateStr string) ([]Slot, error) {
+	if doctorID <= 0 {
+		return nil, ErrInvalidRequest("doctor id must be a positive integer")
+	}
+	if dateStr == "" {
+		return nil, NewAPIError(http.StatusBadRequest, CodeInvalidDate, "date query parameter is required", nil)
+	}
+
+	parsedDate, err := ParseDate(dateStr)
+	if err != nil {
+		return nil, err
+	}
+
+	doctor, err := GetDoctor(ctx, doctorID)
+	if err != nil {
+		return nil, err
+	}
+
+	shiftStart, err := ParseClockTime(doctor.StartWorkingHour)
+	if err != nil {
+		return nil, fmt.Errorf("parse doctor shift start: %w", err)
+	}
+	shiftEnd, err := ParseClockTime(doctor.EndWorkingHour)
+	if err != nil {
+		return nil, fmt.Errorf("parse doctor shift end: %w", err)
+	}
+
+	type startRow struct {
+		StartTime string `db:"start_time"`
+	}
+	rows, err := db.Select[startRow](
+		ctx,
+		"SELECT to_char(start_time, 'HH24:MI') AS start_time FROM appointments WHERE doctor_id = ? AND appointment_date = ? AND status = 'booked'",
+		doctorID, dateStr,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("query booked slots: %w", err)
+	}
+
+	booked := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		booked[row.StartTime] = true
+	}
+
+	loc := services.From(ctx).ClinicLoc
+	now := date.Now(ctx).In(loc)
+
+	return AvailableSlots(parsedDate, shiftStart, shiftEnd, booked, now, loc), nil
+}
+
+func BookAppointment(ctx context.Context, doctorID, patientID int64, dateStr, startTimeStr string) (models.Appointment, error) {
+	if doctorID <= 0 {
+		return models.Appointment{}, ErrInvalidRequest("doctor_id must be a positive integer")
+	}
+	if patientID <= 0 {
+		return models.Appointment{}, ErrInvalidRequest("patient_id must be a positive integer")
+	}
+
+	parsedDate, err := ParseDate(dateStr)
+	if err != nil {
+		return models.Appointment{}, err
+	}
+	startMins, err := ParseClockTime(startTimeStr)
+	if err != nil {
+		return models.Appointment{}, err
+	}
+
+	doctor, err := GetDoctor(ctx, doctorID)
+	if err != nil {
+		return models.Appointment{}, err
+	}
+	if _, err := GetPatient(ctx, patientID); err != nil {
+		return models.Appointment{}, err
+	}
+
+	shiftStart, err := ParseClockTime(doctor.StartWorkingHour)
+	if err != nil {
+		return models.Appointment{}, fmt.Errorf("parse doctor shift start: %w", err)
+	}
+	shiftEnd, err := ParseClockTime(doctor.EndWorkingHour)
+	if err != nil {
+		return models.Appointment{}, fmt.Errorf("parse doctor shift end: %w", err)
+	}
+
+	loc := services.From(ctx).ClinicLoc
+	now := date.Now(ctx).In(loc)
+
+	if err := ValidateSlot(parsedDate, startMins, shiftStart, shiftEnd, now, loc); err != nil {
+		return models.Appointment{}, err
+	}
+
+	endTimeStr := FormatMinutes(startMins + 30)
+	appt, err := db.SelectOne[models.Appointment](
+		ctx,
+		`INSERT INTO appointments (doctor_id, patient_id, appointment_date, start_time, end_time, status)
+		 VALUES (?, ?, ?, ?, ?, 'booked')
+		 RETURNING `+appointmentColumns,
+		doctorID, patientID, dateStr, startTimeStr, endTimeStr,
+	)
+	if db.IsUniqueViolation(err) {
+		return models.Appointment{}, NewAPIError(
+			http.StatusConflict,
+			CodeSlotTaken,
+			fmt.Sprintf("slot %s on %s is already booked for doctor %d", startTimeStr, dateStr, doctorID),
+			map[string]any{"doctor_id": doctorID, "appointment_date": dateStr, "start_time": startTimeStr},
+		)
+	}
+	if err != nil {
+		return models.Appointment{}, fmt.Errorf("insert appointment: %w", err)
+	}
+
+	return appt, nil
+}
+
+func CancelAppointment(ctx context.Context, id int64, reason *string) (models.Appointment, error) {
+	if id <= 0 {
+		return models.Appointment{}, ErrInvalidRequest("appointment id must be a positive integer")
+	}
+
+	existing, err := db.SelectOne[models.Appointment](
+		ctx,
+		"SELECT "+appointmentColumns+" FROM appointments WHERE id = ?",
+		id,
+	)
+	if db.IsNotFound(err) {
+		return models.Appointment{}, NewAPIError(http.StatusNotFound, CodeAppointmentNotFound, fmt.Sprintf("appointment %d not found", id), map[string]any{"appointment_id": id})
+	}
+	if err != nil {
+		return models.Appointment{}, fmt.Errorf("get appointment %d: %w", id, err)
+	}
+
+	if existing.Status == models.StatusCancelled {
+		return models.Appointment{}, NewAPIError(http.StatusConflict, CodeAppointmentAlreadyCancelled, fmt.Sprintf("appointment %d is already cancelled", id), map[string]any{"appointment_id": id})
+	}
+
+	loc := services.From(ctx).ClinicLoc
+	now := date.Now(ctx).In(loc)
+	if err := ensureNotStarted(existing, now, loc); err != nil {
+		return models.Appointment{}, err
+	}
+
+	updated, err := db.SelectOne[models.Appointment](
+		ctx,
+		`UPDATE appointments
+		 SET status = 'cancelled', cancellation_reason = ?, cancelled_at = ?
+		 WHERE id = ? AND status = 'booked'
+		 RETURNING `+appointmentColumns,
+		reason, now.UTC(), id,
+	)
+	if db.IsNotFound(err) {
+		return models.Appointment{}, NewAPIError(http.StatusConflict, CodeAppointmentAlreadyCancelled, fmt.Sprintf("appointment %d is already cancelled", id), map[string]any{"appointment_id": id})
+	}
+	if err != nil {
+		return models.Appointment{}, fmt.Errorf("cancel appointment %d: %w", id, err)
+	}
+
+	return updated, nil
+}
+
+func RescheduleAppointment(ctx context.Context, id int64, newDateStr, newStartTimeStr string) (models.Appointment, error) {
+	if id <= 0 {
+		return models.Appointment{}, ErrInvalidRequest("appointment id must be a positive integer")
+	}
+
+	newDate, err := ParseDate(newDateStr)
+	if err != nil {
+		return models.Appointment{}, err
+	}
+	newStartMins, err := ParseClockTime(newStartTimeStr)
+	if err != nil {
+		return models.Appointment{}, err
+	}
+
+	// Pre-check outside transaction so cancelled appointments surface 409 rather than new-slot 422.
+	existing, err := db.SelectOne[models.Appointment](
+		ctx,
+		"SELECT "+appointmentColumns+" FROM appointments WHERE id = ?",
+		id,
+	)
+	if db.IsNotFound(err) {
+		return models.Appointment{}, NewAPIError(http.StatusNotFound, CodeAppointmentNotFound, fmt.Sprintf("appointment %d not found", id), map[string]any{"appointment_id": id})
+	}
+	if err != nil {
+		return models.Appointment{}, fmt.Errorf("get appointment %d: %w", id, err)
+	}
+	if existing.Status == models.StatusCancelled {
+		return models.Appointment{}, NewAPIError(http.StatusConflict, CodeAppointmentAlreadyCancelled, fmt.Sprintf("appointment %d is already cancelled", id), map[string]any{"appointment_id": id})
+	}
+
+	loc := services.From(ctx).ClinicLoc
+	now := date.Now(ctx).In(loc)
+	if err := ensureNotStarted(existing, now, loc); err != nil {
+		return models.Appointment{}, err
+	}
+
+	var replacement models.Appointment
+	err = db.Transaction(ctx, func(txCtx context.Context) error {
+		locked, err := db.SelectOne[models.Appointment](
+			txCtx,
+			"SELECT "+appointmentColumns+" FROM appointments WHERE id = ? FOR UPDATE",
+			id,
+		)
+		if db.IsNotFound(err) {
+			return NewAPIError(http.StatusNotFound, CodeAppointmentNotFound, fmt.Sprintf("appointment %d not found", id), map[string]any{"appointment_id": id})
+		}
+		if err != nil {
+			return fmt.Errorf("lock appointment %d: %w", id, err)
+		}
+
+		if locked.Status == models.StatusCancelled {
+			return NewAPIError(http.StatusConflict, CodeAppointmentAlreadyCancelled, fmt.Sprintf("appointment %d is already cancelled", id), map[string]any{"appointment_id": id})
+		}
+		if err := ensureNotStarted(locked, now, loc); err != nil {
+			return err
+		}
+
+		doctor, err := GetDoctor(txCtx, locked.DoctorID)
+		if err != nil {
+			return err
+		}
+		shiftStart, err := ParseClockTime(doctor.StartWorkingHour)
+		if err != nil {
+			return fmt.Errorf("parse doctor shift start: %w", err)
+		}
+		shiftEnd, err := ParseClockTime(doctor.EndWorkingHour)
+		if err != nil {
+			return fmt.Errorf("parse doctor shift end: %w", err)
+		}
+
+		if err := ValidateSlot(newDate, newStartMins, shiftStart, shiftEnd, now, loc); err != nil {
+			return err
+		}
+
+		if _, err := db.Exec(
+			txCtx,
+			`UPDATE appointments
+			 SET status = 'cancelled', cancellation_reason = 'rescheduled', cancelled_at = ?
+			 WHERE id = ? AND status = 'booked'`,
+			now.UTC(), id,
+		); err != nil {
+			return fmt.Errorf("cancel original appointment %d: %w", id, err)
+		}
+
+		newEndTimeStr := FormatMinutes(newStartMins + 30)
+		inserted, err := db.SelectOne[models.Appointment](
+			txCtx,
+			`INSERT INTO appointments (doctor_id, patient_id, appointment_date, start_time, end_time, status, rescheduled_from_id)
+			 VALUES (?, ?, ?, ?, ?, 'booked', ?)
+			 RETURNING `+appointmentColumns,
+			locked.DoctorID, locked.PatientID, newDateStr, newStartTimeStr, newEndTimeStr, id,
+		)
+		if db.IsUniqueViolation(err) {
+			return NewAPIError(
+				http.StatusConflict,
+				CodeSlotTaken,
+				fmt.Sprintf("slot %s on %s is already booked for doctor %d", newStartTimeStr, newDateStr, locked.DoctorID),
+				map[string]any{"doctor_id": locked.DoctorID, "appointment_date": newDateStr, "start_time": newStartTimeStr},
+			)
+		}
+		if err != nil {
+			return fmt.Errorf("insert rescheduled appointment: %w", err)
+		}
+
+		replacement = inserted
+		return nil
+	})
+	if err != nil {
+		return models.Appointment{}, err
+	}
+
+	return replacement, nil
+}
+
+func ListPatientAppointments(ctx context.Context, patientID int64, includeCancelled bool) ([]models.Appointment, error) {
+	if _, err := GetPatient(ctx, patientID); err != nil {
+		return nil, err
+	}
+
+	query := "SELECT " + appointmentColumns + " FROM appointments WHERE patient_id = ?"
+	if !includeCancelled {
+		query += " AND status = 'booked'"
+	}
+	query += " ORDER BY appointment_date ASC, start_time ASC, id ASC"
+
+	rows, err := db.Select[models.Appointment](ctx, query, patientID)
+	if err != nil {
+		return nil, fmt.Errorf("list patient %d appointments: %w", patientID, err)
+	}
+
+	if includeCancelled {
+		return rows, nil
+	}
+
+	loc := services.From(ctx).ClinicLoc
+	now := date.Now(ctx).In(loc)
+	upcoming := make([]models.Appointment, 0, len(rows))
+	for _, appt := range rows {
+		d, err := ParseDate(appt.AppointmentDate)
+		if err != nil {
+			continue
+		}
+		m, err := ParseClockTime(appt.StartTime)
+		if err != nil {
+			continue
+		}
+		if !SlotInstant(d, m, loc).Before(now) {
+			upcoming = append(upcoming, appt)
+		}
+	}
+
+	return upcoming, nil
+}
+
+func ensureNotStarted(appt models.Appointment, now time.Time, loc *time.Location) error {
+	d, err := ParseDate(appt.AppointmentDate)
+	if err != nil {
+		return fmt.Errorf("parse appointment date %q: %w", appt.AppointmentDate, err)
+	}
+	m, err := ParseClockTime(appt.StartTime)
+	if err != nil {
+		return fmt.Errorf("parse appointment start time %q: %w", appt.StartTime, err)
+	}
+	if SlotInstant(d, m, loc).Before(now) {
+		return NewAPIError(
+			http.StatusUnprocessableEntity,
+			CodeAppointmentInPast,
+			fmt.Sprintf("appointment %d at %s %s has already started", appt.ID, appt.AppointmentDate, appt.StartTime),
+			map[string]any{"appointment_id": appt.ID},
+		)
+	}
+	return nil
+}
