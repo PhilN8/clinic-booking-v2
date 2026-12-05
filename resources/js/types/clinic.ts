@@ -1,0 +1,30 @@
+export interface Doctor {
+    id: number;
+    name: string;
+    start_working_hour: string;
+    end_working_hour: string;
+}
+
+export interface Patient {
+    id: number;
+    name: string;
+}
+
+export interface Slot {
+    start: string;
+    end: string;
+}
+
+export interface Appointment {
+    id: number;
+    doctor_id: number;
+    patient_id: number;
+    appointment_date: string;
+    start_time: string;
+    end_time: string;
+    status: 'booked' | 'cancelled';
+    cancellation_reason: string | null;
+    cancelled_at: string | null;
+    created_at: string;
+    rescheduled_from_id: number | null;
+}
