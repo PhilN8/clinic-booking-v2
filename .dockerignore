@@ -1,0 +1,13 @@
+.git
+.github
+.agents
+node_modules
+public/build
+public/hot
+storage
+.env
+.env.*
+!.env.example
+*.exe
+*.md
+docker-compose.yml
