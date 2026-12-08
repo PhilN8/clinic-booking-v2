@@ -51,4 +51,4 @@ Create a Render Web Service from this repository and use its Dockerfile. Set `AP
 
 ## CI/CD
 
-GitHub Actions runs the checks on pull requests and pushes to `main`. After checks pass on a push to `main` (including a merged pull request), it triggers a Render deployment. Add the service's deploy hook URL as the `RENDER_DEPLOY_HOOK_URL` repository secret, and disable Render's built-in auto-deploy to avoid deploying before CI passes or deploying twice.
+GitHub Actions runs the checks on pull requests and pushes to `main`. Enable Render's built-in auto-deploy for the `main` branch so merges deploy automatically. Configure GitHub branch protection to require the CI checks before merging.
