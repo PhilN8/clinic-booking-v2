@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/db"
 
+	"app/actions"
 	"app/models"
 	"app/tests"
 )
@@ -99,31 +100,31 @@ func TestBookingValidationAndDoubleBookingProtection(t *testing.T) {
 
 	// Unknown JSON field rejected
 	unknownRes := client.PostJSON("/api/appointments", map[string]any{
-		"doctor_id": 1, "patient_id": 1, "appointment_date": "2026-12-22", "start_time": "09:30", "extra": true,
+		"doctor_id": 1, "patient_name": "Guest A", "appointment_date": "2026-12-22", "start_time": "09:30", "extra": true,
 	}).AssertStatus(http.StatusBadRequest)
 	assertErrorCode(t, unknownRes.Body, "INVALID_JSON")
 
 	// Outside working hours
 	outsideRes := client.PostJSON("/api/appointments", map[string]any{
-		"doctor_id": 1, "patient_id": 1, "appointment_date": "2026-12-22", "start_time": "17:00",
+		"doctor_id": 1, "patient_name": "Guest A", "appointment_date": "2026-12-22", "start_time": "17:00",
 	}).AssertStatus(http.StatusUnprocessableEntity)
 	assertErrorCode(t, outsideRes.Body, "OUTSIDE_WORKING_HOURS")
 
 	// Off-grid
 	offGridRes := client.PostJSON("/api/appointments", map[string]any{
-		"doctor_id": 1, "patient_id": 1, "appointment_date": "2026-12-22", "start_time": "09:15",
+		"doctor_id": 1, "patient_name": "Guest A", "appointment_date": "2026-12-22", "start_time": "09:15",
 	}).AssertStatus(http.StatusUnprocessableEntity)
 	assertErrorCode(t, offGridRes.Body, "SLOT_NOT_ALIGNED")
 
 	// Inside 1-hour window (at 08:00, 08:30 is <1h away; doctor 2 starts at 08:00)
 	tooSoonRes := client.PostJSON("/api/appointments", map[string]any{
-		"doctor_id": 2, "patient_id": 1, "appointment_date": "2026-12-22", "start_time": "08:30",
+		"doctor_id": 2, "patient_name": "Guest A", "appointment_date": "2026-12-22", "start_time": "08:30",
 	}).AssertStatus(http.StatusUnprocessableEntity)
 	assertErrorCode(t, tooSoonRes.Body, "TOO_SOON")
 
 	// Valid booking at exactly 60 minutes away (09:00)
 	createdRes := client.PostJSON("/api/appointments", map[string]any{
-		"doctor_id": 1, "patient_id": 1, "appointment_date": "2026-12-22", "start_time": "09:00",
+		"doctor_id": 1, "patient_name": "Guest A", "appointment_date": "2026-12-22", "start_time": "09:00",
 	}).AssertCreated()
 
 	var appt models.Appointment
@@ -136,7 +137,7 @@ func TestBookingValidationAndDoubleBookingProtection(t *testing.T) {
 
 	// Sequential double booking -> 409 SLOT_TAKEN
 	dupRes := client.PostJSON("/api/appointments", map[string]any{
-		"doctor_id": 1, "patient_id": 2, "appointment_date": "2026-12-22", "start_time": "09:00",
+		"doctor_id": 1, "patient_name": "Guest B", "appointment_date": "2026-12-22", "start_time": "09:00",
 	}).AssertStatus(http.StatusConflict)
 	assertErrorCode(t, dupRes.Body, "SLOT_TAKEN")
 }
@@ -154,7 +155,7 @@ func TestConcurrentDoubleBookingAllowsOnlyOne(t *testing.T) {
 			defer wg.Done()
 			res := client.PostJSON("/api/appointments", map[string]any{
 				"doctor_id":        1,
-				"patient_id":       idx + 1,
+				"patient_name":     "Concurrent Guest",
 				"appointment_date": "2026-12-22",
 				"start_time":       "11:00",
 			})
@@ -179,22 +180,33 @@ func TestConcurrentDoubleBookingAllowsOnlyOne(t *testing.T) {
 
 func TestCancelAndRescheduleLifecycle(t *testing.T) {
 	client := tests.New(t)
+	client.Seed()
+	admin, err := db.SelectOne[models.User](client.Context(), "SELECT * FROM users WHERE email = ?", "admin@clinic.local")
+	if err != nil {
+		t.Fatalf("load seeded admin: %v", err)
+	}
+	token, err := actions.IssueAPIToken(client.Context(), admin.ID)
+	if err != nil {
+		t.Fatalf("issue admin api token: %v", err)
+	}
+	adminClient := client.WithHeader("Authorization", "Bearer "+token)
+
 	loc := nairobiLoc(t)
 	client.TravelTo(time.Date(2026, 12, 22, 8, 0, 0, 0, loc))
 
 	// Book slot 10:00 and slot 10:30
-	res1 := client.PostJSON("/api/appointments", map[string]any{
+	res1 := adminClient.PostJSON("/api/appointments", map[string]any{
 		"doctor_id": 1, "patient_id": 1, "appointment_date": "2026-12-22", "start_time": "10:00",
 	}).AssertCreated()
 	var appt1 models.Appointment
 	_ = json.Unmarshal([]byte(res1.Body), &appt1)
 
-	client.PostJSON("/api/appointments", map[string]any{
+	adminClient.PostJSON("/api/appointments", map[string]any{
 		"doctor_id": 1, "patient_id": 2, "appointment_date": "2026-12-22", "start_time": "10:30",
 	}).AssertCreated()
 
 	// Reschedule appt1 to occupied 10:30 -> 409, and appt1 remains booked!
-	reschedFail := client.PatchJSON("/api/appointments/"+intStr(appt1.ID)+"/reschedule", map[string]any{
+	reschedFail := adminClient.PatchJSON("/api/appointments/"+intStr(appt1.ID)+"/reschedule", map[string]any{
 		"new_appointment_date": "2026-12-22",
 		"new_start_time":       "10:30",
 	}).AssertStatus(http.StatusConflict)
@@ -206,7 +218,7 @@ func TestCancelAndRescheduleLifecycle(t *testing.T) {
 	})
 
 	// Reschedule appt1 to open 11:30 -> 200, original cancelled, new row linked
-	reschedOK := client.PatchJSON("/api/appointments/"+intStr(appt1.ID)+"/reschedule", map[string]any{
+	reschedOK := adminClient.PatchJSON("/api/appointments/"+intStr(appt1.ID)+"/reschedule", map[string]any{
 		"new_appointment_date": "2026-12-22",
 		"new_start_time":       "11:30",
 	}).AssertOK()
@@ -217,7 +229,7 @@ func TestCancelAndRescheduleLifecycle(t *testing.T) {
 	}
 
 	// Patient 1 upcoming appointments: 1 without cancelled, 2 with include_cancelled=true
-	upcomingRes := client.GetJSON("/api/patients/1/appointments").AssertOK()
+	upcomingRes := adminClient.GetJSON("/api/patients/1/appointments").AssertOK()
 	var pAppts struct {
 		Appointments []models.Appointment `json:"appointments"`
 	}
@@ -226,23 +238,23 @@ func TestCancelAndRescheduleLifecycle(t *testing.T) {
 		t.Fatalf("expected 1 upcoming appointment (%d), got %+v", appt2.ID, pAppts.Appointments)
 	}
 
-	allRes := client.GetJSON("/api/patients/1/appointments?include_cancelled=true").AssertOK()
+	allRes := adminClient.GetJSON("/api/patients/1/appointments?include_cancelled=true").AssertOK()
 	_ = json.Unmarshal([]byte(allRes.Body), &pAppts)
 	if len(pAppts.Appointments) != 2 {
 		t.Fatalf("expected 2 total appointments with cancelled, got %d", len(pAppts.Appointments))
 	}
 
 	// Cancel appt2 -> frees 11:30 for rebooking
-	client.PatchJSON("/api/appointments/"+intStr(appt2.ID)+"/cancel", map[string]any{
+	adminClient.PatchJSON("/api/appointments/"+intStr(appt2.ID)+"/cancel", map[string]any{
 		"reason": "schedule changed",
 	}).AssertOK()
 
 	// Re-cancelling -> 409
-	again := client.PatchJSON("/api/appointments/"+intStr(appt2.ID)+"/cancel", map[string]any{}).AssertStatus(http.StatusConflict)
+	again := adminClient.PatchJSON("/api/appointments/"+intStr(appt2.ID)+"/cancel", map[string]any{}).AssertStatus(http.StatusConflict)
 	assertErrorCode(t, again.Body, "APPOINTMENT_ALREADY_CANCELLED")
 
 	// Slot 11:30 is bookable again
-	client.PostJSON("/api/appointments", map[string]any{
+	adminClient.PostJSON("/api/appointments", map[string]any{
 		"doctor_id": 1, "patient_id": 2, "appointment_date": "2026-12-22", "start_time": "11:30",
 	}).AssertCreated()
 }

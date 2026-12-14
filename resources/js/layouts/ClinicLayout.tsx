@@ -1,11 +1,11 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { type ReactNode } from 'react';
 
-import { type Patient } from '../types/clinic';
+import { type AuthUser, type Patient } from '../types/clinic';
 
 interface ClinicLayoutProps {
-    patients: Patient[];
-    activePatientId: number;
+    patients?: Patient[];
+    activePatientId?: number;
     onPatientChange?: (patientId: number) => void;
     clinicTz?: string;
     children: ReactNode;
@@ -19,9 +19,16 @@ export default function ClinicLayout({
     children,
 }: ClinicLayoutProps) {
     const page = usePage();
+    const props = page.props as { auth?: { user?: AuthUser | null } };
+    const authUser = props.auth?.user ?? null;
+
     const flash = page.flash as Record<string, unknown> | undefined;
     const successMsg = typeof flash?.success === 'string' ? flash.success : null;
     const errorMsg = typeof flash?.error === 'string' ? flash.error : null;
+
+    const handleLogout = () => {
+        router.post('/logout');
+    };
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -35,12 +42,21 @@ export default function ClinicLayout({
                             <Link href="/" className="hover:text-slate-900">
                                 Doctors
                             </Link>
-                            <Link
-                                href={`/patients/${activePatientId}/appointments`}
-                                className="hover:text-slate-900"
-                            >
-                                My Appointments
-                            </Link>
+                            {authUser?.role === 'patient' && (
+                                <Link href="/my/appointments" className="hover:text-slate-900">
+                                    My Appointments
+                                </Link>
+                            )}
+                            {authUser?.role === 'doctor' && (
+                                <Link href="/doctor/schedule" className="hover:text-slate-900">
+                                    My Schedule
+                                </Link>
+                            )}
+                            {authUser?.role === 'admin' && (
+                                <Link href="/admin" className="hover:text-slate-900">
+                                    Admin
+                                </Link>
+                            )}
                             <a href="/docs" className="hover:text-slate-900">
                                 API Docs
                             </a>
@@ -53,20 +69,54 @@ export default function ClinicLayout({
                                 {clinicTz}
                             </span>
                         )}
-                        <label className="flex items-center gap-2 text-sm text-slate-600">
-                            <span>Patient:</span>
-                            <select
-                                value={activePatientId}
-                                onChange={(e) => onPatientChange?.(Number(e.target.value))}
-                                className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-900 focus:border-sky-600 focus:outline-none"
-                            >
-                                {patients.map((p) => (
-                                    <option key={p.id} value={p.id}>
-                                        {p.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
+                        {patients && patients.length > 0 && activePatientId !== undefined && onPatientChange && (
+                            <label className="flex items-center gap-2 text-sm text-slate-600">
+                                <span>Patient:</span>
+                                <select
+                                    value={activePatientId}
+                                    onChange={(e) => onPatientChange(Number(e.target.value))}
+                                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-900 focus:border-sky-600 focus:outline-none"
+                                >
+                                    {patients.map((p) => (
+                                        <option key={p.id} value={p.id}>
+                                            {p.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                        )}
+                        {authUser ? (
+                            <div className="flex items-center gap-3">
+                                <span className="text-sm text-slate-700">
+                                    {authUser.name}{' '}
+                                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium capitalize text-slate-600">
+                                        {authUser.role}
+                                    </span>
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={handleLogout}
+                                    className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                >
+                                    Log out
+                                </button>
+                            </div>
+                        ) : (
+                            <div className="flex items-center gap-2">
+                                <Link
+                                    href="/login"
+                                    className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                >
+                                    Log in
+                                </Link>
+                                <Link
+                                    href="/register"
+                                    className="rounded-md bg-sky-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-800"
+                                >
+                                    Register
+                                </Link>
+                            </div>
+                        )}
                     </div>
                 </div>
             </header>

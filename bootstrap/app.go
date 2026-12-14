@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/commands"
 	"app/database/migrations"
 	"app/database/schema"
@@ -54,8 +55,27 @@ func Options() laravel.Options {
 }
 
 func share(r *web.Request) (inertia.Props, error) {
+	var authUser map[string]any
+	if user := models.CurrentUser(r); user != nil {
+		doctorID, patientID, err := actions.UserLinks(r, user)
+		if err != nil {
+			return nil, err
+		}
+		authUser = map[string]any{
+			"id":         user.ID,
+			"name":       user.Name,
+			"email":      user.Email,
+			"role":       user.Role,
+			"doctor_id":  doctorID,
+			"patient_id": patientID,
+		}
+	}
+
 	return inertia.Props{
 		"name":   config.From(r).App.Name,
 		"status": r.Session().Get("status"),
+		"auth": map[string]any{
+			"user": authUser,
+		},
 	}, nil
 }

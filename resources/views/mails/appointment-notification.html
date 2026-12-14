@@ -1,0 +1,33 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>Appointment {{.Action}}</h1>
+<p>Hello {{.PatientName}},</p>
+<p>
+	Your appointment with <strong>{{.DoctorName}}</strong> has been <strong>{{.Action}}</strong>.
+</p>
+
+{{template "mail::panel" (render "details" .)}}
+
+{{if .PreviousAppointment}}
+<p>
+	Previous slot: {{.PreviousAppointment.AppointmentDate}} at {{.PreviousAppointment.StartTime}}–{{.PreviousAppointment.EndTime}}.
+</p>
+{{end}}
+
+{{if .Appointment.CancellationReason}}
+<p>Reason: {{.Appointment.CancellationReason}}</p>
+{{end}}
+
+{{template "mail::button" (dict
+	"Label" "View My Appointments"
+	"URL" (url "/my/appointments")
+)}}
+{{end}}
+
+{{define "details"}}
+<strong>Date:</strong> {{.Appointment.AppointmentDate}}<br>
+<strong>Time:</strong> {{.Appointment.StartTime}} – {{.Appointment.EndTime}}<br>
+<strong>Doctor:</strong> {{.DoctorName}}<br>
+<strong>Status:</strong> {{.Appointment.Status}}
+{{end}}

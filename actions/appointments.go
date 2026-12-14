@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -72,6 +73,10 @@ func GetPatient(ctx context.Context, id int64) (models.Patient, error) {
 }
 
 func GetDoctorAvailability(ctx context.Context, doctorID int64, dateStr string) ([]Slot, error) {
+	return GetDoctorAvailabilityWithWindow(ctx, doctorID, dateStr, 0)
+}
+
+func GetDoctorAvailabilityWithWindow(ctx context.Context, doctorID int64, dateStr string, maxDays int) ([]Slot, error) {
 	if doctorID <= 0 {
 		return nil, ErrInvalidRequest("doctor id must be a positive integer")
 	}
@@ -82,6 +87,14 @@ func GetDoctorAvailability(ctx context.Context, doctorID int64, dateStr string) 
 	parsedDate, err := ParseDate(dateStr)
 	if err != nil {
 		return nil, err
+	}
+
+	loc := services.From(ctx).ClinicLoc
+	now := date.Now(ctx).In(loc)
+	if maxDays > 0 {
+		if err := ValidateBookingWindow(parsedDate, now, maxDays); err != nil {
+			return nil, err
+		}
 	}
 
 	doctor, err := GetDoctor(ctx, doctorID)
@@ -115,13 +128,14 @@ func GetDoctorAvailability(ctx context.Context, doctorID int64, dateStr string) 
 		booked[row.StartTime] = true
 	}
 
-	loc := services.From(ctx).ClinicLoc
-	now := date.Now(ctx).In(loc)
-
 	return AvailableSlots(parsedDate, shiftStart, shiftEnd, booked, now, loc), nil
 }
 
 func BookAppointment(ctx context.Context, doctorID, patientID int64, dateStr, startTimeStr string) (models.Appointment, error) {
+	return BookAppointmentWithWindow(ctx, doctorID, patientID, dateStr, startTimeStr, MemberBookingWindowDays)
+}
+
+func BookAppointmentWithWindow(ctx context.Context, doctorID, patientID int64, dateStr, startTimeStr string, maxDays int) (models.Appointment, error) {
 	if doctorID <= 0 {
 		return models.Appointment{}, ErrInvalidRequest("doctor_id must be a positive integer")
 	}
@@ -161,6 +175,11 @@ func BookAppointment(ctx context.Context, doctorID, patientID int64, dateStr, st
 	if err := ValidateSlot(parsedDate, startMins, shiftStart, shiftEnd, now, loc); err != nil {
 		return models.Appointment{}, err
 	}
+	if maxDays > 0 {
+		if err := ValidateBookingWindow(parsedDate, now, maxDays); err != nil {
+			return models.Appointment{}, err
+		}
+	}
 
 	endTimeStr := FormatMinutes(startMins + 30)
 	appt, err := db.SelectOne[models.Appointment](
@@ -180,6 +199,69 @@ func BookAppointment(ctx context.Context, doctorID, patientID int64, dateStr, st
 	}
 	if err != nil {
 		return models.Appointment{}, fmt.Errorf("insert appointment: %w", err)
+	}
+
+	if err := NotifyAppointmentChange(ctx, appt, AppointmentBooked, nil); err != nil {
+		return models.Appointment{}, fmt.Errorf("notify booking: %w", err)
+	}
+
+	return appt, nil
+}
+
+func BookAppointmentForGuest(ctx context.Context, doctorID int64, patientName, dateStr, startTimeStr string) (models.Appointment, error) {
+	name := strings.TrimSpace(patientName)
+	if name == "" {
+		return models.Appointment{}, ErrInvalidRequest("patient_name is required for guest booking")
+	}
+	if len(name) > 255 {
+		return models.Appointment{}, ErrInvalidRequest("patient_name must be 255 characters or fewer")
+	}
+
+	parsedDate, err := ParseDate(dateStr)
+	if err != nil {
+		return models.Appointment{}, err
+	}
+	startMins, err := ParseClockTime(startTimeStr)
+	if err != nil {
+		return models.Appointment{}, err
+	}
+
+	doctor, err := GetDoctor(ctx, doctorID)
+	if err != nil {
+		return models.Appointment{}, err
+	}
+	shiftStart, err := ParseClockTime(doctor.StartWorkingHour)
+	if err != nil {
+		return models.Appointment{}, fmt.Errorf("parse doctor shift start: %w", err)
+	}
+	shiftEnd, err := ParseClockTime(doctor.EndWorkingHour)
+	if err != nil {
+		return models.Appointment{}, fmt.Errorf("parse doctor shift end: %w", err)
+	}
+
+	loc := services.From(ctx).ClinicLoc
+	now := date.Now(ctx).In(loc)
+	if err := ValidateSlot(parsedDate, startMins, shiftStart, shiftEnd, now, loc); err != nil {
+		return models.Appointment{}, err
+	}
+	if err := ValidateBookingWindow(parsedDate, now, GuestBookingWindowDays); err != nil {
+		return models.Appointment{}, err
+	}
+
+	patient, err := db.SelectOne[models.Patient](ctx,
+		`INSERT INTO patients (name, user_id) VALUES (?, NULL) RETURNING id, user_id, name`,
+		name,
+	)
+	if err != nil {
+		return models.Appointment{}, fmt.Errorf("create guest patient: %w", err)
+	}
+
+	appt, err := BookAppointmentWithWindow(ctx, doctorID, patient.ID, dateStr, startTimeStr, GuestBookingWindowDays)
+	if err != nil {
+		if _, cleanupErr := db.Exec(ctx, "DELETE FROM patients WHERE id = ?", patient.ID); cleanupErr != nil {
+			return models.Appointment{}, fmt.Errorf("remove unused guest patient: %w", cleanupErr)
+		}
+		return models.Appointment{}, err
 	}
 
 	return appt, nil
@@ -225,6 +307,10 @@ func CancelAppointment(ctx context.Context, id int64, reason *string) (models.Ap
 	}
 	if err != nil {
 		return models.Appointment{}, fmt.Errorf("cancel appointment %d: %w", id, err)
+	}
+
+	if err := NotifyAppointmentChange(ctx, updated, AppointmentCancelled, &existing); err != nil {
+		return models.Appointment{}, fmt.Errorf("notify cancellation: %w", err)
 	}
 
 	return updated, nil
@@ -339,6 +425,10 @@ func RescheduleAppointment(ctx context.Context, id int64, newDateStr, newStartTi
 	})
 	if err != nil {
 		return models.Appointment{}, err
+	}
+
+	if err := NotifyAppointmentChange(ctx, replacement, AppointmentRescheduled, &existing); err != nil {
+		return models.Appointment{}, fmt.Errorf("notify reschedule: %w", err)
 	}
 
 	return replacement, nil

@@ -1,49 +1,24 @@
 import { Head, Link } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
 
 import ClinicLayout from '../../layouts/ClinicLayout';
-import { type Doctor, type Patient } from '../../types/clinic';
+import { type Doctor } from '../../types/clinic';
 
 interface IndexProps {
     doctors: Doctor[];
-    patients: Patient[];
     todayDate: string;
     clinicTz: string;
 }
 
-export default function Index({ doctors, patients, todayDate, clinicTz }: IndexProps) {
-    const [activePatientId, setActivePatientId] = useState<number>(patients[0]?.id ?? 1);
-
-    useEffect(() => {
-        const stored = window.localStorage.getItem('clinic_patient_id');
-        if (stored) {
-            const parsed = Number(stored);
-            if (patients.some((p) => p.id === parsed)) {
-                setActivePatientId(parsed);
-            }
-        }
-    }, [patients]);
-
-    const handlePatientChange = (id: number) => {
-        setActivePatientId(id);
-        window.localStorage.setItem('clinic_patient_id', String(id));
-    };
-
+export default function Index({ doctors, todayDate, clinicTz }: IndexProps) {
     return (
         <>
             <Head title="Doctors — Clinic Booking" />
-            <ClinicLayout
-                patients={patients}
-                activePatientId={activePatientId}
-                onPatientChange={handlePatientChange}
-                clinicTz={clinicTz}
-            >
+            <ClinicLayout clinicTz={clinicTz}>
                 <div className="mb-6">
-                    <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-                        Clinic Doctors
-                    </h1>
+                    <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Clinic Doctors</h1>
                     <p className="mt-1 text-sm text-slate-600">
-                        Select a doctor to view open 30-minute slots. Appointments require at least 1 hour advance notice.
+                        Select a doctor to view open 30-minute slots. Appointments require at least 1 hour advance
+                        notice.
                     </p>
                 </div>
 

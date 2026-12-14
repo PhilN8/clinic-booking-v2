@@ -1,5 +1,17 @@
+export type UserRole = 'admin' | 'doctor' | 'patient';
+
+export interface AuthUser {
+    id: number;
+    name: string;
+    email: string;
+    role: UserRole;
+    doctor_id: number | null;
+    patient_id: number | null;
+}
+
 export interface Doctor {
     id: number;
+    user_id?: number | null;
     name: string;
     start_working_hour: string;
     end_working_hour: string;
@@ -7,7 +19,15 @@ export interface Doctor {
 
 export interface Patient {
     id: number;
+    user_id?: number | null;
     name: string;
+}
+
+export interface ManagedUser {
+    id: number;
+    name: string;
+    email: string;
+    role: UserRole;
 }
 
 export interface Slot {

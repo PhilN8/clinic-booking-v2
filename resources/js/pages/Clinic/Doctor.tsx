@@ -1,14 +1,15 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
-import { type FormEvent, useEffect, useState } from 'react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { type FormEvent, useState } from 'react';
 
 import ClinicLayout from '../../layouts/ClinicLayout';
-import { type Doctor, type Patient, type Slot } from '../../types/clinic';
+import { type AuthUser, type Doctor, type Slot } from '../../types/clinic';
 
 interface DoctorProps {
     doctor: Doctor;
-    patients: Patient[];
     date: string;
     todayDate: string;
+    maxBookingDays: number;
+    maxBookingDate: string;
     slots: Slot[];
     dateError?: string;
     clinicTz: string;
@@ -16,34 +17,23 @@ interface DoctorProps {
 
 export default function DoctorPage({
     doctor,
-    patients,
     date,
     todayDate,
+    maxBookingDays,
+    maxBookingDate,
     slots,
     dateError,
     clinicTz,
 }: DoctorProps) {
-    const [activePatientId, setActivePatientId] = useState<number>(patients[0]?.id ?? 1);
+    const page = usePage();
+    const authUser = (page.props as { auth?: { user?: AuthUser | null } }).auth?.user ?? null;
+    const isPatient = authUser !== null && authUser.role === 'patient';
     const [selectedStart, setSelectedStart] = useState<string>('');
-
-    useEffect(() => {
-        const stored = window.localStorage.getItem('clinic_patient_id');
-        if (stored) {
-            const parsed = Number(stored);
-            if (patients.some((p) => p.id === parsed)) {
-                setActivePatientId(parsed);
-            }
-        }
-    }, [patients]);
-
-    const handlePatientChange = (id: number) => {
-        setActivePatientId(id);
-        window.localStorage.setItem('clinic_patient_id', String(id));
-    };
+    const [guestName, setGuestName] = useState<string>('');
 
     const form = useForm({
         doctor_id: doctor.id,
-        patient_id: activePatientId,
+        patient_name: '',
         appointment_date: date,
         start_time: '',
     });
@@ -57,7 +47,7 @@ export default function DoctorPage({
         setSelectedStart(start);
         form.setData({
             doctor_id: doctor.id,
-            patient_id: activePatientId,
+            patient_name: guestName,
             appointment_date: date,
             start_time: start,
         });
@@ -68,7 +58,7 @@ export default function DoctorPage({
         if (!selectedStart) return;
         form.transform((data) => ({
             ...data,
-            patient_id: activePatientId,
+            patient_name: authUser ? '' : guestName,
             appointment_date: date,
             start_time: selectedStart,
         }));
@@ -78,20 +68,13 @@ export default function DoctorPage({
     return (
         <>
             <Head title={`${doctor.name} — Clinic Booking`} />
-            <ClinicLayout
-                patients={patients}
-                activePatientId={activePatientId}
-                onPatientChange={handlePatientChange}
-                clinicTz={clinicTz}
-            >
+            <ClinicLayout clinicTz={clinicTz}>
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                     <div>
                         <Link href="/" className="text-sm font-medium text-slate-600 hover:text-slate-900">
                             &larr; All Doctors
                         </Link>
-                        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
-                            {doctor.name}
-                        </h1>
+                        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">{doctor.name}</h1>
                         <p className="mt-1 text-sm text-slate-600">
                             Working hours: {doctor.start_working_hour} – {doctor.end_working_hour} (30-min slots)
                         </p>
@@ -103,11 +86,26 @@ export default function DoctorPage({
                             type="date"
                             value={date}
                             min={todayDate}
+                            max={maxBookingDate}
                             onChange={(e) => handleDateChange(e.target.value)}
                             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-600 focus:outline-none"
                         />
                     </label>
                 </div>
+
+                {!authUser && (
+                    <div className="mb-6 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
+                        Guests can book up to {maxBookingDays} days ahead.{' '}
+                        <Link href="/register" className="font-medium text-sky-700 hover:text-sky-800">
+                            Register
+                        </Link>{' '}
+                        or{' '}
+                        <Link href="/login" className="font-medium text-sky-700 hover:text-sky-800">
+                            log in
+                        </Link>{' '}
+                        to book up to 30 days ahead, receive email confirmations, and manage appointments online.
+                    </div>
+                )}
 
                 {dateError && (
                     <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -116,13 +114,12 @@ export default function DoctorPage({
                 )}
 
                 <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-                    <h2 className="text-base font-semibold text-slate-900">
-                        Available Slots for {date}
-                    </h2>
+                    <h2 className="text-base font-semibold text-slate-900">Available Slots for {date}</h2>
 
                     {slots.length === 0 ? (
                         <p className="mt-4 text-sm text-slate-600">
-                            No open slots are available for this date (all slots are booked, outside working hours, or within the 1-hour lead-time window).
+                            No open slots are available for this date (all slots are booked, outside working hours, or
+                            within the 1-hour lead-time window).
                         </p>
                     ) : (
                         <form onSubmit={handleBook} className="mt-4">
@@ -147,14 +144,55 @@ export default function DoctorPage({
                                 })}
                             </div>
 
+                            {!authUser && (
+                                <div className="mt-5 max-w-sm">
+                                    <label htmlFor="patient_name" className="block text-sm font-medium text-slate-700">
+                                        Your Full Name
+                                    </label>
+                                    <input
+                                        id="patient_name"
+                                        type="text"
+                                        required
+                                        placeholder="e.g. Samuel Kiprop"
+                                        value={guestName}
+                                        onChange={(e) => setGuestName(e.target.value)}
+                                        className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-600 focus:outline-none"
+                                    />
+                                </div>
+                            )}
+
+                            {isPatient && authUser && (
+                                <div className="mt-5 max-w-sm rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
+                                    <h3 className="font-semibold text-slate-900">Booking details</h3>
+                                    <p className="mt-2 text-slate-700">
+                                        Name: <span className="font-medium text-slate-900">{authUser.name}</span>
+                                    </p>
+                                    <p className="mt-1 text-slate-700">
+                                        Email: <span className="font-medium text-slate-900">{authUser.email}</span>
+                                    </p>
+                                    <p className="mt-2 text-xs text-slate-600">
+                                        This appointment will be booked under your account.
+                                    </p>
+                                </div>
+                            )}
+
                             <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-4">
                                 <div className="text-sm text-slate-600">
                                     {selectedStart ? (
                                         <span>
-                                            Selected: <strong className="text-slate-900">{date} at {selectedStart}</strong> for{' '}
+                                            Selected:{' '}
                                             <strong className="text-slate-900">
-                                                {patients.find((p) => p.id === activePatientId)?.name}
-                                            </strong>
+                                                {date} at {selectedStart}
+                                            </strong>{' '}
+                                            {isPatient ? (
+                                                <>
+                                                    for <strong className="text-slate-900">{authUser?.name}</strong>
+                                                </>
+                                            ) : guestName ? (
+                                                <>
+                                                    for <strong className="text-slate-900">{guestName}</strong>
+                                                </>
+                                            ) : null}
                                         </span>
                                     ) : (
                                         <span>Choose a 30-minute slot above to book.</span>
@@ -163,7 +201,7 @@ export default function DoctorPage({
 
                                 <button
                                     type="submit"
-                                    disabled={!selectedStart || form.processing}
+                                    disabled={!selectedStart || (!authUser && !guestName.trim()) || form.processing}
                                     className="rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-sky-800 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     {form.processing ? 'Booking...' : 'Confirm Booking'}

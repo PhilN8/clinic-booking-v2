@@ -17,8 +17,15 @@ const (
 	CodeOutsideWorkingHours         = "OUTSIDE_WORKING_HOURS"
 	CodeTooSoon                     = "TOO_SOON"
 	CodeAppointmentInPast           = "APPOINTMENT_IN_PAST"
+	CodeBookingWindowExceeded       = "BOOKING_WINDOW_EXCEEDED"
 	CodeSlotTaken                   = "SLOT_TAKEN"
 	CodeAppointmentAlreadyCancelled = "APPOINTMENT_ALREADY_CANCELLED"
+	CodeInvalidWorkingHours         = "INVALID_WORKING_HOURS"
+	CodeInvalidRole                 = "INVALID_ROLE"
+	CodeUserNotFound                = "USER_NOT_FOUND"
+	CodeUserEmailTaken              = "USER_EMAIL_TAKEN"
+	CodeDoctorUserLinked            = "DOCTOR_USER_LINKED"
+	CodeForbidden                   = "FORBIDDEN"
 	CodeInternalError               = "INTERNAL_ERROR"
 )
 
