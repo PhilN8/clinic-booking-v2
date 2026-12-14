@@ -1,10 +1,12 @@
 package appointmentreschedules
 
 import (
+	"go.laravel.com/auth"
 	"go.laravel.com/web"
 
 	"app/actions"
 	"app/handlers/apierr"
+	"app/policies"
 )
 
 type rescheduleRequest struct {
@@ -21,6 +23,14 @@ func Update(r *web.Request) *web.Response {
 	var req rescheduleRequest
 	if err := apierr.DecodeJSON(r, &req, false); err != nil {
 		return apierr.Fail(err)
+	}
+
+	existing, err := actions.GetAppointment(r, id)
+	if err != nil {
+		return apierr.Fail(err)
+	}
+	if err := auth.Authorize(r, policies.ManageAppointment(&existing)); err != nil {
+		return web.Fail(err)
 	}
 
 	appt, err := actions.RescheduleAppointment(r, id, req.NewAppointmentDate, req.NewStartTime)

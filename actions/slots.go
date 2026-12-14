@@ -7,8 +7,10 @@ import (
 )
 
 const (
-	SlotDuration = 30 * time.Minute
-	MinLeadTime  = time.Hour
+	SlotDuration            = 30 * time.Minute
+	MinLeadTime             = time.Hour
+	GuestBookingWindowDays  = 7
+	MemberBookingWindowDays = 30
 )
 
 type Slot struct {
@@ -91,6 +93,28 @@ func ValidateSlot(date time.Time, startMins, shiftStartMins, shiftEndMins int, n
 		)
 	}
 
+	return nil
+}
+
+// ValidateBookingWindow enforces the maximum advance booking window in clinic days.
+func ValidateBookingWindow(date, now time.Time, maxDays int) error {
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	maxDate := today.AddDate(0, 0, maxDays)
+	if date.After(maxDate) {
+		msg := fmt.Sprintf("appointments may be booked up to %d days in advance", maxDays)
+		if maxDays == GuestBookingWindowDays {
+			msg = fmt.Sprintf("guests may book up to %d days in advance; register or log in to book up to %d days ahead", GuestBookingWindowDays, MemberBookingWindowDays)
+		}
+		return NewAPIError(
+			http.StatusUnprocessableEntity,
+			CodeBookingWindowExceeded,
+			msg,
+			map[string]any{
+				"max_days": maxDays,
+				"max_date": maxDate.Format("2006-01-02"),
+			},
+		)
+	}
 	return nil
 }
 

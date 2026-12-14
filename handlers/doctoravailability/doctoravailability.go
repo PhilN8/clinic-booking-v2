@@ -5,6 +5,7 @@ import (
 
 	"app/actions"
 	"app/handlers/apierr"
+	"app/handlers/apitokens"
 )
 
 func Show(r *web.Request) *web.Response {
@@ -13,8 +14,13 @@ func Show(r *web.Request) *web.Response {
 		return apierr.Fail(err)
 	}
 
+	maxDays := actions.GuestBookingWindowDays
+	if user, err := apitokens.User(r); err == nil && user != nil {
+		maxDays = actions.MemberBookingWindowDays
+	}
+
 	dateStr := r.URL.Query().Get("date")
-	slots, err := actions.GetDoctorAvailability(r, id, dateStr)
+	slots, err := actions.GetDoctorAvailabilityWithWindow(r, id, dateStr, maxDays)
 	if err != nil {
 		return apierr.Fail(err)
 	}

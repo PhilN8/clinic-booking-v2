@@ -3,21 +3,47 @@ package routes
 import (
 	"net/http"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
 	"app/handlers/clinicweb"
 	"app/handlers/openapi"
+	"app/handlers/registrations"
+	"app/handlers/sessions"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
-	route.Get("/", clinicweb.Index)
+	route.Get("/", clinicweb.Index).Name("home")
 	route.Get("/doctors/{id}", clinicweb.ShowDoctor)
 	route.Post("/appointments", clinicweb.Book)
-	route.Patch("/appointments/{id}/cancel", clinicweb.Cancel)
-	route.Patch("/appointments/{id}/reschedule", clinicweb.Reschedule)
-	route.Get("/patients/{id}/appointments", clinicweb.PatientAppointments)
+
+	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
+		route.Patch("/appointments/{id}/cancel", clinicweb.Cancel)
+		route.Patch("/appointments/{id}/reschedule", clinicweb.Reschedule)
+		route.Get("/patients/{id}/appointments", clinicweb.PatientAppointments)
+
+		route.Get("/my/appointments", clinicweb.MyAppointments)
+
+		route.Get("/doctor/schedule", clinicweb.DoctorSchedule)
+		route.Patch("/doctor/working-hours", clinicweb.UpdateWorkingHours)
+		route.Post("/doctor/appointments", clinicweb.BookFollowUp)
+
+		route.Get("/admin", clinicweb.AdminDashboard)
+		route.Post("/admin/doctors", clinicweb.AdminDoctorStore)
+		route.Patch("/admin/doctors/{id}", clinicweb.AdminDoctorUpdate)
+		route.Patch("/admin/users/{id}/role", clinicweb.AdminUserRoleUpdate)
+		route.Post("/admin/appointments", clinicweb.AdminBookAppointment)
+	})
+
+	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
+		route.Get("/login", sessions.Create).Name("login")
+		route.Post("/login", sessions.Store)
+		route.Get("/register", registrations.Create).Name("register")
+		route.Post("/register", registrations.Store)
+	})
+	route.Middleware(auth.Authenticate{}).Post("/logout", sessions.Destroy).Name("logout")
 
 	route.Get("/openapi.json", openapi.Spec)
 	route.Get("/docs", openapi.Docs)

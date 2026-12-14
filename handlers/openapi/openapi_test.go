@@ -11,6 +11,10 @@ import (
 type openAPIDoc struct {
 	Paths      map[string]map[string]openAPIOp `json:"paths"`
 	Components struct {
+		SecuritySchemes map[string]struct {
+			Type   string `json:"type"`
+			Scheme string `json:"scheme"`
+		} `json:"securitySchemes"`
 		Schemas struct {
 			ErrorCode struct {
 				Enum []string `json:"enum"`
@@ -21,7 +25,8 @@ type openAPIDoc struct {
 }
 
 type openAPIOp struct {
-	OperationID string `json:"operationId"`
+	OperationID string                `json:"operationId"`
+	Security    []map[string][]string `json:"security"`
 }
 
 func TestOpenAPISpecConsistency(t *testing.T) {
@@ -31,14 +36,28 @@ func TestOpenAPISpecConsistency(t *testing.T) {
 	}
 
 	expectedRoutes := map[string][]string{
-		"/api/healthz":                    {"get"},
-		"/api/doctors":                    {"get"},
-		"/api/doctors/{id}":               {"get"},
-		"/api/doctors/{id}/availability":  {"get"},
-		"/api/appointments":               {"post"},
-		"/api/appointments/{id}/cancel":   {"patch"},
+		"/api/version":                      {"get"},
+		"/api/healthz":                      {"get"},
+		"/api/auth/register":                {"post"},
+		"/api/auth/login":                   {"post"},
+		"/api/auth/me":                      {"get"},
+		"/api/auth/logout":                  {"post"},
+		"/api/doctors":                      {"get"},
+		"/api/doctors/{id}":                 {"get"},
+		"/api/doctors/{id}/availability":    {"get"},
+		"/api/appointments":                 {"post"},
+		"/api/appointments/{id}/cancel":     {"patch"},
 		"/api/appointments/{id}/reschedule": {"patch"},
-		"/api/patients/{id}/appointments": {"get"},
+		"/api/patients/{id}/appointments":   {"get"},
+		"/api/my/appointments":              {"get"},
+		"/api/doctor/schedule":              {"get"},
+		"/api/doctor/working-hours":         {"patch"},
+		"/api/doctor/appointments":          {"post"},
+		"/api/admin/doctors":                {"get", "post"},
+		"/api/admin/doctors/{id}":           {"patch"},
+		"/api/admin/appointments":           {"get", "post"},
+		"/api/admin/users":                  {"get"},
+		"/api/admin/users/{id}/role":        {"patch"},
 	}
 
 	for path, methods := range expectedRoutes {
@@ -47,8 +66,14 @@ func TestOpenAPISpecConsistency(t *testing.T) {
 			t.Fatalf("missing path %q in openapi.json", path)
 		}
 		for _, m := range methods {
-			if _, ok := ops[m]; !ok {
+			op, ok := ops[m]
+			if !ok {
 				t.Fatalf("missing method %s for path %q in openapi.json", m, path)
+			}
+			if len(op.Security) == 0 {
+				if !isPublic(path, m) {
+					t.Fatalf("%s %s is missing BearerAuth security", m, path)
+				}
 			}
 		}
 	}
@@ -57,6 +82,11 @@ func TestOpenAPISpecConsistency(t *testing.T) {
 		if _, ok := expectedRoutes[path]; !ok {
 			t.Fatalf("unexpected undocumented path %q in openapi.json", path)
 		}
+	}
+
+	bearer, ok := doc.Components.SecuritySchemes["BearerAuth"]
+	if !ok || !strings.EqualFold(bearer.Type, "http") || !strings.EqualFold(bearer.Scheme, "bearer") {
+		t.Fatalf("missing or invalid BearerAuth security scheme: %+v", bearer)
 	}
 
 	seenOps := make(map[string]bool)
@@ -84,8 +114,15 @@ func TestOpenAPISpecConsistency(t *testing.T) {
 		actions.CodeOutsideWorkingHours,
 		actions.CodeTooSoon,
 		actions.CodeAppointmentInPast,
+		actions.CodeBookingWindowExceeded,
 		actions.CodeSlotTaken,
 		actions.CodeAppointmentAlreadyCancelled,
+		actions.CodeInvalidWorkingHours,
+		actions.CodeInvalidRole,
+		actions.CodeUserNotFound,
+		actions.CodeUserEmailTaken,
+		actions.CodeDoctorUserLinked,
+		actions.CodeForbidden,
 		actions.CodeInternalError,
 	}
 
@@ -104,6 +141,16 @@ func TestOpenAPISpecConsistency(t *testing.T) {
 		t.Fatalf("unmarshal raw openapi.json: %v", err)
 	}
 	checkRefs(t, raw, raw)
+}
+
+func isPublic(path, method string) bool {
+	switch path {
+	case "/api/version", "/api/healthz", "/api/auth/register", "/api/auth/login", "/api/doctors", "/api/doctors/{id}", "/api/doctors/{id}/availability":
+		return true
+	case "/api/appointments":
+		return method == "post"
+	}
+	return false
 }
 
 func checkRefs(t *testing.T, root map[string]any, node any) {

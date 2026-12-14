@@ -6,20 +6,19 @@ import (
 	"net/http"
 	"strconv"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/models"
+	"app/policies"
 	"app/services"
 )
 
 func Index(r *web.Request) *web.Response {
 	doctors, err := actions.ListDoctors(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	patients, err := actions.ListPatients(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -29,7 +28,6 @@ func Index(r *web.Request) *web.Response {
 
 	return inertia.Render("Clinic/Index", inertia.Props{
 		"doctors":   doctors,
-		"patients":  patients,
 		"todayDate": today,
 		"clinicTz":  loc.String(),
 	})
@@ -45,19 +43,22 @@ func ShowDoctor(r *web.Request) *web.Response {
 	if err != nil {
 		return failWeb(r, err)
 	}
-	patients, err := actions.ListPatients(r)
-	if err != nil {
-		return web.Fail(err)
-	}
 
 	loc := services.From(r).ClinicLoc
-	today := date.Now(r).In(loc).Format("2006-01-02")
+	now := date.Now(r).In(loc)
+	today := now.Format("2006-01-02")
 	selectedDate := r.URL.Query().Get("date")
 	if selectedDate == "" {
 		selectedDate = today
 	}
 
-	slots, slotErr := actions.GetDoctorAvailability(r, id, selectedDate)
+	maxDays := actions.GuestBookingWindowDays
+	if models.CurrentUser(r) != nil {
+		maxDays = actions.MemberBookingWindowDays
+	}
+	maxDate := now.AddDate(0, 0, maxDays).Format("2006-01-02")
+
+	slots, slotErr := actions.GetDoctorAvailabilityWithWindow(r, id, selectedDate, maxDays)
 	var dateError string
 	if slotErr != nil {
 		var apiErr *actions.APIError
@@ -70,19 +71,21 @@ func ShowDoctor(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Clinic/Doctor", inertia.Props{
-		"doctor":    doctor,
-		"patients":  patients,
-		"date":      selectedDate,
-		"todayDate": today,
-		"slots":     slots,
-		"dateError": dateError,
-		"clinicTz":  loc.String(),
+		"doctor":         doctor,
+		"date":           selectedDate,
+		"todayDate":      today,
+		"maxBookingDays": maxDays,
+		"maxBookingDate": maxDate,
+		"slots":          slots,
+		"dateError":      dateError,
+		"clinicTz":       loc.String(),
 	})
 }
 
 type bookForm struct {
 	DoctorID        int64  `json:"doctor_id"`
 	PatientID       int64  `json:"patient_id"`
+	PatientName     string `json:"patient_name"`
 	AppointmentDate string `json:"appointment_date"`
 	StartTime       string `json:"start_time"`
 }
@@ -93,7 +96,38 @@ func Book(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	appt, err := actions.BookAppointment(r, form.DoctorID, form.PatientID, form.AppointmentDate, form.StartTime)
+	user := models.CurrentUser(r)
+	if user == nil {
+		appt, err := actions.BookAppointmentForGuest(r, form.DoctorID, form.PatientName, form.AppointmentDate, form.StartTime)
+		if err != nil {
+			return backWithError(r, err)
+		}
+		inertia.Flash(r, "success", fmt.Sprintf("Booked %s–%s on %s for %s.", appt.StartTime, appt.EndTime, appt.AppointmentDate, form.PatientName))
+		return web.Redirect(fmt.Sprintf("/doctors/%d?date=%s", appt.DoctorID, appt.AppointmentDate))
+	}
+
+	if user.IsPatient() {
+		_, patientID, err := actions.UserLinks(r, user)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if patientID == nil {
+			return web.Abort(http.StatusForbidden)
+		}
+		appt, err := actions.BookAppointment(r, form.DoctorID, *patientID, form.AppointmentDate, form.StartTime)
+		if err != nil {
+			return backWithError(r, err)
+		}
+		inertia.Flash(r, "success", fmt.Sprintf("Booked %s–%s on %s.", appt.StartTime, appt.EndTime, appt.AppointmentDate))
+		return web.Redirect("/my/appointments")
+	}
+
+	var appt models.Appointment
+	if form.PatientID > 0 {
+		appt, err = actions.BookAppointment(r, form.DoctorID, form.PatientID, form.AppointmentDate, form.StartTime)
+	} else {
+		appt, err = actions.BookAppointmentForGuest(r, form.DoctorID, form.PatientName, form.AppointmentDate, form.StartTime)
+	}
 	if err != nil {
 		return backWithError(r, err)
 	}
@@ -107,14 +141,13 @@ func PatientAppointments(r *web.Request) *web.Response {
 	if err != nil || id <= 0 {
 		return web.Abort(http.StatusNotFound)
 	}
+	if err := auth.Authorize(r, policies.ViewPatientAppointments(id)); err != nil {
+		return web.Fail(err)
+	}
 
 	patient, err := actions.GetPatient(r, id)
 	if err != nil {
 		return failWeb(r, err)
-	}
-	patients, err := actions.ListPatients(r)
-	if err != nil {
-		return web.Fail(err)
 	}
 	doctors, err := actions.ListDoctors(r)
 	if err != nil {
@@ -122,19 +155,26 @@ func PatientAppointments(r *web.Request) *web.Response {
 	}
 
 	includeCancelled := r.URL.Query().Get("include_cancelled") == "true"
-	appts, err := actions.ListPatientAppointments(r, id, includeCancelled)
+	var appts []models.Appointment
+	if includeCancelled {
+		appts, err = actions.ListPatientAllAppointments(r, id)
+	} else {
+		appts, err = actions.ListPatientAppointments(r, id, false)
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
+	groups := actions.GroupAppointments(r, appts)
 
 	loc := services.From(r).ClinicLoc
 	today := date.Now(r).In(loc).Format("2006-01-02")
 
 	return inertia.Render("Clinic/Appointments", inertia.Props{
 		"patient":          patient,
-		"patients":         patients,
 		"doctors":          doctors,
-		"appointments":     appts,
+		"appointments":     groups.All,
+		"upcoming":         groups.Upcoming,
+		"past":             groups.Past,
 		"includeCancelled": includeCancelled,
 		"todayDate":        today,
 		"clinicTz":         loc.String(),
@@ -149,6 +189,14 @@ func Cancel(r *web.Request) *web.Response {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
 		return web.Abort(http.StatusNotFound)
+	}
+
+	existing, err := actions.GetAppointment(r, id)
+	if err != nil {
+		return failWeb(r, err)
+	}
+	if err := auth.Authorize(r, policies.ManageAppointment(&existing)); err != nil {
+		return web.Fail(err)
 	}
 
 	form, _ := r.Bind[cancelForm]()
@@ -174,6 +222,14 @@ func Reschedule(r *web.Request) *web.Response {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
 		return web.Abort(http.StatusNotFound)
+	}
+
+	existing, err := actions.GetAppointment(r, id)
+	if err != nil {
+		return failWeb(r, err)
+	}
+	if err := auth.Authorize(r, policies.ManageAppointment(&existing)); err != nil {
+		return web.Fail(err)
 	}
 
 	form, err := r.Bind[rescheduleForm]()

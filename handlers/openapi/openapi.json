@@ -1,402 +1,921 @@
 {
-  "openapi": "3.1.0",
-  "info": {
-    "title": "Clinic Booking System API",
-    "version": "1.0.0",
-    "description": "30-minute clinic appointment booking API in Laravel for Go with PostgreSQL double-booking protection."
-  },
-  "servers": [
-    { "url": "/" }
-  ],
-  "paths": {
-    "/api/healthz": {
-      "get": {
-        "operationId": "getHealthz",
-        "summary": "Health check",
-        "responses": {
-          "200": {
-            "description": "Service and database healthy",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/HealthResponse" },
-                "example": { "status": "ok" }
-              }
-            }
-          }
-        }
-      }
+    "openapi": "3.1.0",
+    "info": {
+        "title": "Clinic Booking System API",
+        "version": "2.0.0",
+        "description": "30-minute clinic appointment booking API in Laravel for Go. Supports guest booking, Bearer token authentication, and patient, doctor, and admin role-scoped operations."
     },
-    "/api/doctors": {
-      "get": {
-        "operationId": "listDoctors",
-        "summary": "List doctors",
-        "responses": {
-          "200": {
-            "description": "All doctors",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/DoctorsResponse" },
-                "example": {
-                  "doctors": [
-                    { "id": 1, "name": "Dr. Amina Okafor", "start_working_hour": "09:00", "end_working_hour": "17:00" }
-                  ]
+    "servers": [{ "url": "/" }],
+    "security": [],
+    "paths": {
+        "/api/version": {
+            "get": {
+                "operationId": "getVersion",
+                "summary": "Get the framework version",
+                "responses": {
+                    "200": {
+                        "description": "Framework version",
+                        "content": {
+                            "application/json": {
+                                "schema": { "type": "object", "properties": { "laravel": { "type": "string" } } }
+                            }
+                        }
+                    }
                 }
-              }
             }
-          }
-        }
-      }
-    },
-    "/api/doctors/{id}": {
-      "get": {
-        "operationId": "getDoctor",
-        "summary": "Get doctor by ID",
-        "parameters": [
-          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }
-        ],
-        "responses": {
-          "200": {
-            "description": "Doctor details",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/Doctor" },
-                "example": { "id": 1, "name": "Dr. Amina Okafor", "start_working_hour": "09:00", "end_working_hour": "17:00" }
-              }
-            }
-          },
-          "400": { "$ref": "#/components/responses/ErrorResponse" },
-          "404": { "$ref": "#/components/responses/ErrorResponse" }
-        }
-      }
-    },
-    "/api/doctors/{id}/availability": {
-      "get": {
-        "operationId": "getDoctorAvailability",
-        "summary": "Get available 30-minute slots for a doctor on a date",
-        "parameters": [
-          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } },
-          { "name": "date", "in": "query", "required": true, "schema": { "type": "string", "format": "date" } }
-        ],
-        "responses": {
-          "200": {
-            "description": "Available slots (empty for past dates)",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/AvailabilityResponse" },
-                "example": {
-                  "doctor_id": 1,
-                  "date": "2026-12-22",
-                  "slots": [
-                    { "start": "09:00", "end": "09:30" },
-                    { "start": "09:30", "end": "10:00" }
-                  ]
+        },
+        "/api/healthz": {
+            "get": {
+                "operationId": "getHealthz",
+                "summary": "Health check",
+                "responses": {
+                    "200": {
+                        "description": "Service and database healthy",
+                        "content": {
+                            "application/json": { "schema": { "$ref": "#/components/schemas/HealthResponse" } }
+                        }
+                    }
                 }
-              }
             }
-          },
-          "400": { "$ref": "#/components/responses/ErrorResponse" },
-          "404": { "$ref": "#/components/responses/ErrorResponse" }
+        },
+        "/api/auth/register": {
+            "post": {
+                "operationId": "registerPatient",
+                "summary": "Register a patient account and issue a Bearer token",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/RegisterRequest" },
+                            "example": {
+                                "name": "Jane Doe",
+                                "email": "jane@example.com",
+                                "password": "secret123",
+                                "password_confirmation": "secret123"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Patient registered",
+                        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AuthResponse" } } }
+                    },
+                    "400": { "$ref": "#/components/responses/ErrorResponse" },
+                    "422": { "$ref": "#/components/responses/ErrorResponse" }
+                }
+            }
+        },
+        "/api/auth/login": {
+            "post": {
+                "operationId": "login",
+                "summary": "Log in and issue a Bearer token",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/LoginRequest" },
+                            "example": { "email": "patient@clinic.local", "password": "password" }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Authenticated user, role links, and token",
+                        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AuthResponse" } } }
+                    },
+                    "400": { "$ref": "#/components/responses/ErrorResponse" },
+                    "422": { "$ref": "#/components/responses/ErrorResponse" }
+                }
+            }
+        },
+        "/api/auth/me": {
+            "get": {
+                "operationId": "getCurrentUser",
+                "summary": "Get the authenticated user and linked doctor/patient IDs",
+                "security": [{ "BearerAuth": [] }],
+                "responses": {
+                    "200": {
+                        "description": "Current user",
+                        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AuthResponse" } } }
+                    },
+                    "401": { "$ref": "#/components/responses/UnauthenticatedResponse" }
+                }
+            }
+        },
+        "/api/auth/logout": {
+            "post": {
+                "operationId": "logout",
+                "summary": "Revoke the current Bearer token",
+                "security": [{ "BearerAuth": [] }],
+                "responses": {
+                    "204": { "description": "Token revoked" },
+                    "401": { "$ref": "#/components/responses/UnauthenticatedResponse" }
+                }
+            }
+        },
+        "/api/doctors": {
+            "get": {
+                "operationId": "listDoctors",
+                "summary": "List doctors (public; no patient data is exposed)",
+                "responses": {
+                    "200": {
+                        "description": "All doctors",
+                        "content": {
+                            "application/json": { "schema": { "$ref": "#/components/schemas/DoctorsResponse" } }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/doctors/{id}": {
+            "get": {
+                "operationId": "getDoctor",
+                "summary": "Get doctor by ID",
+                "parameters": [
+                    { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Doctor details",
+                        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Doctor" } } }
+                    },
+                    "400": { "$ref": "#/components/responses/ErrorResponse" },
+                    "404": { "$ref": "#/components/responses/ErrorResponse" }
+                }
+            }
+        },
+        "/api/doctors/{id}/availability": {
+            "get": {
+                "operationId": "getDoctorAvailability",
+                "summary": "Get available 30-minute slots for a doctor on a date (7 days ahead for guests, 30 for authenticated users)",
+                "parameters": [
+                    { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } },
+                    {
+                        "name": "date",
+                        "in": "query",
+                        "required": true,
+                        "schema": { "type": "string", "format": "date" }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Available slots (empty for past dates)",
+                        "content": {
+                            "application/json": { "schema": { "$ref": "#/components/schemas/AvailabilityResponse" } }
+                        }
+                    },
+                    "400": { "$ref": "#/components/responses/ErrorResponse" },
+                    "404": { "$ref": "#/components/responses/ErrorResponse" },
+                    "422": { "$ref": "#/components/responses/ErrorResponse" }
+                }
+            }
+        },
+        "/api/appointments": {
+            "post": {
+                "operationId": "bookAppointment",
+                "summary": "Book a 30-minute appointment (guests may use patient_name; registered patients may omit patient_id)",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/BookAppointmentRequest" },
+                            "examples": {
+                                "guest": {
+                                    "value": {
+                                        "doctor_id": 1,
+                                        "patient_name": "Guest Walkin",
+                                        "appointment_date": "2026-12-22",
+                                        "start_time": "10:00"
+                                    }
+                                },
+                                "registered": {
+                                    "value": { "doctor_id": 1, "appointment_date": "2026-12-22", "start_time": "10:00" }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Appointment booked",
+                        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Appointment" } } }
+                    },
+                    "400": { "$ref": "#/components/responses/ErrorResponse" },
+                    "401": { "$ref": "#/components/responses/UnauthenticatedResponse" },
+                    "404": { "$ref": "#/components/responses/ErrorResponse" },
+                    "409": { "$ref": "#/components/responses/ErrorResponse" },
+                    "422": { "$ref": "#/components/responses/ErrorResponse" }
+                }
+            }
+        },
+        "/api/appointments/{id}/cancel": {
+            "patch": {
+                "operationId": "cancelAppointment",
+                "summary": "Cancel a future booked appointment (owner, assigned doctor, or admin only)",
+                "security": [{ "BearerAuth": [] }],
+                "parameters": [
+                    { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }
+                ],
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/CancelAppointmentRequest" },
+                            "example": { "reason": "Patient no longer needs the appointment" }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Appointment cancelled",
+                        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Appointment" } } }
+                    },
+                    "400": { "$ref": "#/components/responses/ErrorResponse" },
+                    "401": { "$ref": "#/components/responses/UnauthenticatedResponse" },
+                    "403": { "$ref": "#/components/responses/ForbiddenResponse" },
+                    "404": { "$ref": "#/components/responses/ErrorResponse" },
+                    "409": { "$ref": "#/components/responses/ErrorResponse" },
+                    "422": { "$ref": "#/components/responses/ErrorResponse" }
+                }
+            }
+        },
+        "/api/appointments/{id}/reschedule": {
+            "patch": {
+                "operationId": "rescheduleAppointment",
+                "summary": "Atomically reschedule a future booked appointment (owner, assigned doctor, or admin only)",
+                "security": [{ "BearerAuth": [] }],
+                "parameters": [
+                    { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/RescheduleAppointmentRequest" },
+                            "example": { "new_appointment_date": "2026-12-23", "new_start_time": "10:00" }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "New appointment created; original cancelled",
+                        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Appointment" } } }
+                    },
+                    "400": { "$ref": "#/components/responses/ErrorResponse" },
+                    "401": { "$ref": "#/components/responses/UnauthenticatedResponse" },
+                    "403": { "$ref": "#/components/responses/ForbiddenResponse" },
+                    "404": { "$ref": "#/components/responses/ErrorResponse" },
+                    "409": { "$ref": "#/components/responses/ErrorResponse" },
+                    "422": { "$ref": "#/components/responses/ErrorResponse" }
+                }
+            }
+        },
+        "/api/patients/{id}/appointments": {
+            "get": {
+                "operationId": "listPatientAppointments",
+                "summary": "List a patient's upcoming (and optionally cancelled) appointments (own patient or admin only)",
+                "security": [{ "BearerAuth": [] }],
+                "parameters": [
+                    { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } },
+                    { "name": "include_cancelled", "in": "query", "required": false, "schema": { "type": "boolean" } }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Patient appointments",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/PatientAppointmentsResponse" }
+                            }
+                        }
+                    },
+                    "400": { "$ref": "#/components/responses/ErrorResponse" },
+                    "401": { "$ref": "#/components/responses/UnauthenticatedResponse" },
+                    "403": { "$ref": "#/components/responses/ForbiddenResponse" },
+                    "404": { "$ref": "#/components/responses/ErrorResponse" }
+                }
+            }
+        },
+        "/api/my/appointments": {
+            "get": {
+                "operationId": "listMyAppointments",
+                "summary": "List the authenticated patient's upcoming and past appointments",
+                "security": [{ "BearerAuth": [] }],
+                "responses": {
+                    "200": {
+                        "description": "Patient dashboard data",
+                        "content": {
+                            "application/json": { "schema": { "$ref": "#/components/schemas/MyAppointmentsResponse" } }
+                        }
+                    },
+                    "401": { "$ref": "#/components/responses/UnauthenticatedResponse" },
+                    "403": { "$ref": "#/components/responses/ForbiddenResponse" }
+                }
+            }
+        },
+        "/api/doctor/schedule": {
+            "get": {
+                "operationId": "getDoctorSchedule",
+                "summary": "List the authenticated doctor's own upcoming and past appointments",
+                "security": [{ "BearerAuth": [] }],
+                "responses": {
+                    "200": {
+                        "description": "Doctor schedule data",
+                        "content": {
+                            "application/json": { "schema": { "$ref": "#/components/schemas/DoctorScheduleResponse" } }
+                        }
+                    },
+                    "401": { "$ref": "#/components/responses/UnauthenticatedResponse" },
+                    "403": { "$ref": "#/components/responses/ForbiddenResponse" }
+                }
+            }
+        },
+        "/api/doctor/working-hours": {
+            "patch": {
+                "operationId": "updateWorkingHours",
+                "summary": "Update the authenticated doctor's working hours (30-minute aligned, ordered)",
+                "security": [{ "BearerAuth": [] }],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/WorkingHoursRequest" },
+                            "example": { "start_working_hour": "08:00", "end_working_hour": "16:00" }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Updated doctor",
+                        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Doctor" } } }
+                    },
+                    "401": { "$ref": "#/components/responses/UnauthenticatedResponse" },
+                    "403": { "$ref": "#/components/responses/ForbiddenResponse" },
+                    "422": { "$ref": "#/components/responses/ErrorResponse" }
+                }
+            }
+        },
+        "/api/doctor/appointments": {
+            "post": {
+                "operationId": "bookFollowUpAppointment",
+                "summary": "Book a follow-up appointment for a patient as the authenticated doctor",
+                "security": [{ "BearerAuth": [] }],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/FollowUpRequest" },
+                            "example": { "patient_id": 2, "appointment_date": "2026-12-23", "start_time": "10:00" }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Follow-up appointment booked",
+                        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Appointment" } } }
+                    },
+                    "401": { "$ref": "#/components/responses/UnauthenticatedResponse" },
+                    "403": { "$ref": "#/components/responses/ForbiddenResponse" },
+                    "404": { "$ref": "#/components/responses/ErrorResponse" },
+                    "409": { "$ref": "#/components/responses/ErrorResponse" },
+                    "422": { "$ref": "#/components/responses/ErrorResponse" }
+                }
+            }
+        },
+        "/api/admin/doctors": {
+            "get": {
+                "operationId": "listAdminDoctors",
+                "summary": "List all doctors (admin only)",
+                "security": [{ "BearerAuth": [] }],
+                "responses": {
+                    "200": {
+                        "description": "All doctors",
+                        "content": {
+                            "application/json": { "schema": { "$ref": "#/components/schemas/DoctorsResponse" } }
+                        }
+                    },
+                    "401": { "$ref": "#/components/responses/UnauthenticatedResponse" },
+                    "403": { "$ref": "#/components/responses/ForbiddenResponse" }
+                }
+            },
+            "post": {
+                "operationId": "createAdminDoctor",
+                "summary": "Create a doctor, optionally provisioning a linked doctor user account (admin only)",
+                "security": [{ "BearerAuth": [] }],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/CreateDoctorRequest" },
+                            "example": {
+                                "name": "Dr. New Person",
+                                "email": "newdoc@clinic.local",
+                                "start_working_hour": "08:00",
+                                "end_working_hour": "16:00",
+                                "create_user": true
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Doctor created",
+                        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Doctor" } } }
+                    },
+                    "401": { "$ref": "#/components/responses/UnauthenticatedResponse" },
+                    "403": { "$ref": "#/components/responses/ForbiddenResponse" },
+                    "409": { "$ref": "#/components/responses/ErrorResponse" },
+                    "422": { "$ref": "#/components/responses/ErrorResponse" }
+                }
+            }
+        },
+        "/api/admin/doctors/{id}": {
+            "patch": {
+                "operationId": "updateAdminDoctor",
+                "summary": "Edit a doctor's name and working hours (admin only)",
+                "security": [{ "BearerAuth": [] }],
+                "parameters": [
+                    { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/UpdateDoctorRequest" },
+                            "example": {
+                                "name": "Dr. Updated Person",
+                                "start_working_hour": "09:00",
+                                "end_working_hour": "17:00"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Doctor updated",
+                        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Doctor" } } }
+                    },
+                    "401": { "$ref": "#/components/responses/UnauthenticatedResponse" },
+                    "403": { "$ref": "#/components/responses/ForbiddenResponse" },
+                    "404": { "$ref": "#/components/responses/ErrorResponse" },
+                    "422": { "$ref": "#/components/responses/ErrorResponse" }
+                }
+            }
+        },
+        "/api/admin/appointments": {
+            "get": {
+                "operationId": "listAllAdminAppointments",
+                "summary": "List all appointments across all doctors and patients (admin only)",
+                "security": [{ "BearerAuth": [] }],
+                "responses": {
+                    "200": {
+                        "description": "All appointments and patients",
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/AdminAppointmentsResponse" }
+                            }
+                        }
+                    },
+                    "401": { "$ref": "#/components/responses/UnauthenticatedResponse" },
+                    "403": { "$ref": "#/components/responses/ForbiddenResponse" }
+                }
+            },
+            "post": {
+                "operationId": "createAdminAppointment",
+                "summary": "Book an appointment for any patient and doctor (admin only)",
+                "security": [{ "BearerAuth": [] }],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/AdminBookRequest" },
+                            "example": {
+                                "doctor_id": 1,
+                                "patient_id": 2,
+                                "appointment_date": "2026-12-23",
+                                "start_time": "10:00"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Appointment booked",
+                        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Appointment" } } }
+                    },
+                    "401": { "$ref": "#/components/responses/UnauthenticatedResponse" },
+                    "403": { "$ref": "#/components/responses/ForbiddenResponse" },
+                    "404": { "$ref": "#/components/responses/ErrorResponse" },
+                    "409": { "$ref": "#/components/responses/ErrorResponse" },
+                    "422": { "$ref": "#/components/responses/ErrorResponse" }
+                }
+            }
+        },
+        "/api/admin/users": {
+            "get": {
+                "operationId": "listAdminUsers",
+                "summary": "List users and their roles (admin only)",
+                "security": [{ "BearerAuth": [] }],
+                "responses": {
+                    "200": {
+                        "description": "All users",
+                        "content": {
+                            "application/json": { "schema": { "$ref": "#/components/schemas/UsersResponse" } }
+                        }
+                    },
+                    "401": { "$ref": "#/components/responses/UnauthenticatedResponse" },
+                    "403": { "$ref": "#/components/responses/ForbiddenResponse" }
+                }
+            }
+        },
+        "/api/admin/users/{id}/role": {
+            "patch": {
+                "operationId": "updateUserRole",
+                "summary": "Update a user's role (admin only)",
+                "security": [{ "BearerAuth": [] }],
+                "parameters": [
+                    { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/RoleRequest" },
+                            "example": { "role": "doctor" }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "User with updated role",
+                        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/User" } } }
+                    },
+                    "401": { "$ref": "#/components/responses/UnauthenticatedResponse" },
+                    "403": { "$ref": "#/components/responses/ForbiddenResponse" },
+                    "404": { "$ref": "#/components/responses/ErrorResponse" },
+                    "422": { "$ref": "#/components/responses/ErrorResponse" }
+                }
+            }
         }
-      }
     },
-    "/api/appointments": {
-      "post": {
-        "operationId": "bookAppointment",
-        "summary": "Book a 30-minute appointment",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": { "$ref": "#/components/schemas/BookAppointmentRequest" },
-              "example": { "doctor_id": 1, "patient_id": 1, "appointment_date": "2026-12-22", "start_time": "09:30" }
+    "components": {
+        "securitySchemes": {
+            "BearerAuth": {
+                "type": "http",
+                "scheme": "bearer",
+                "description": "Token issued by POST /api/auth/login or POST /api/auth/register. Only the SHA-256 hash is stored."
             }
-          }
+        },
+        "schemas": {
+            "HealthResponse": {
+                "type": "object",
+                "required": ["status"],
+                "properties": { "status": { "type": "string" } }
+            },
+            "Role": {
+                "type": "string",
+                "enum": ["admin", "doctor", "patient"]
+            },
+            "User": {
+                "type": "object",
+                "required": ["id", "name", "email", "role"],
+                "properties": {
+                    "id": { "type": "integer" },
+                    "name": { "type": "string" },
+                    "email": { "type": "string", "format": "email" },
+                    "role": { "$ref": "#/components/schemas/Role" },
+                    "created_at": { "type": "string", "format": "date-time" },
+                    "updated_at": { "type": "string", "format": "date-time" }
+                }
+            },
+            "AuthResponse": {
+                "type": "object",
+                "required": ["user"],
+                "properties": {
+                    "user": { "$ref": "#/components/schemas/User" },
+                    "doctor_id": { "type": ["integer", "null"] },
+                    "patient_id": { "type": ["integer", "null"] },
+                    "token": { "type": "string", "description": "Present only on login and register responses" }
+                }
+            },
+            "LoginRequest": {
+                "type": "object",
+                "required": ["email", "password"],
+                "properties": {
+                    "email": { "type": "string", "format": "email" },
+                    "password": { "type": "string" }
+                }
+            },
+            "RegisterRequest": {
+                "type": "object",
+                "required": ["name", "email", "password", "password_confirmation"],
+                "properties": {
+                    "name": { "type": "string", "maxLength": 255 },
+                    "email": { "type": "string", "format": "email" },
+                    "password": { "type": "string", "minLength": 8 },
+                    "password_confirmation": { "type": "string" }
+                }
+            },
+            "Doctor": {
+                "type": "object",
+                "required": ["id", "name", "start_working_hour", "end_working_hour"],
+                "properties": {
+                    "id": { "type": "integer" },
+                    "user_id": { "type": ["integer", "null"] },
+                    "name": { "type": "string" },
+                    "start_working_hour": { "type": "string", "example": "09:00" },
+                    "end_working_hour": { "type": "string", "example": "17:00" }
+                }
+            },
+            "DoctorsResponse": {
+                "type": "object",
+                "required": ["doctors"],
+                "properties": {
+                    "doctors": { "type": "array", "items": { "$ref": "#/components/schemas/Doctor" } }
+                }
+            },
+            "Patient": {
+                "type": "object",
+                "required": ["id", "name"],
+                "properties": {
+                    "id": { "type": "integer" },
+                    "user_id": { "type": ["integer", "null"] },
+                    "name": { "type": "string" }
+                }
+            },
+            "Slot": {
+                "type": "object",
+                "required": ["start", "end"],
+                "properties": {
+                    "start": { "type": "string" },
+                    "end": { "type": "string" }
+                }
+            },
+            "AvailabilityResponse": {
+                "type": "object",
+                "required": ["doctor_id", "date", "slots"],
+                "properties": {
+                    "doctor_id": { "type": "integer" },
+                    "date": { "type": "string", "format": "date" },
+                    "slots": { "type": "array", "items": { "$ref": "#/components/schemas/Slot" } }
+                }
+            },
+            "Appointment": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "doctor_id",
+                    "patient_id",
+                    "appointment_date",
+                    "start_time",
+                    "end_time",
+                    "status",
+                    "created_at"
+                ],
+                "properties": {
+                    "id": { "type": "integer" },
+                    "doctor_id": { "type": "integer" },
+                    "patient_id": { "type": "integer" },
+                    "appointment_date": { "type": "string", "format": "date" },
+                    "start_time": { "type": "string", "example": "09:30" },
+                    "end_time": { "type": "string", "example": "10:00" },
+                    "status": { "type": "string", "enum": ["booked", "cancelled"] },
+                    "cancellation_reason": { "type": ["string", "null"] },
+                    "cancelled_at": { "type": ["string", "null"], "format": "date-time" },
+                    "created_at": { "type": "string", "format": "date-time" },
+                    "rescheduled_from_id": { "type": ["integer", "null"] }
+                }
+            },
+            "AppointmentGroups": {
+                "type": "object",
+                "required": ["all", "upcoming", "past"],
+                "properties": {
+                    "all": { "type": "array", "items": { "$ref": "#/components/schemas/Appointment" } },
+                    "upcoming": { "type": "array", "items": { "$ref": "#/components/schemas/Appointment" } },
+                    "past": { "type": "array", "items": { "$ref": "#/components/schemas/Appointment" } }
+                }
+            },
+            "BookAppointmentRequest": {
+                "type": "object",
+                "required": ["doctor_id", "appointment_date", "start_time"],
+                "properties": {
+                    "doctor_id": { "type": "integer", "minimum": 1 },
+                    "patient_id": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "Authenticated patients/doctors/admins only. Ignored for guests."
+                    },
+                    "patient_name": {
+                        "type": "string",
+                        "description": "Full name for a guest booking (creates a patient row with user_id = NULL)."
+                    },
+                    "appointment_date": { "type": "string", "format": "date" },
+                    "start_time": { "type": "string", "example": "09:30" }
+                }
+            },
+            "CancelAppointmentRequest": {
+                "type": "object",
+                "properties": {
+                    "appointment_id": { "type": "integer", "minimum": 1 },
+                    "reason": { "type": ["string", "null"] }
+                }
+            },
+            "RescheduleAppointmentRequest": {
+                "type": "object",
+                "required": ["new_appointment_date", "new_start_time"],
+                "properties": {
+                    "new_appointment_date": { "type": "string", "format": "date" },
+                    "new_start_time": { "type": "string", "example": "10:00" }
+                }
+            },
+            "PatientAppointmentsResponse": {
+                "type": "object",
+                "required": ["patient_id", "appointments"],
+                "properties": {
+                    "patient_id": { "type": "integer" },
+                    "appointments": { "type": "array", "items": { "$ref": "#/components/schemas/Appointment" } }
+                }
+            },
+            "MyAppointmentsResponse": {
+                "type": "object",
+                "required": ["patient", "appointments", "upcoming", "past"],
+                "properties": {
+                    "patient": { "$ref": "#/components/schemas/Patient" },
+                    "appointments": { "type": "array", "items": { "$ref": "#/components/schemas/Appointment" } },
+                    "upcoming": { "type": "array", "items": { "$ref": "#/components/schemas/Appointment" } },
+                    "past": { "type": "array", "items": { "$ref": "#/components/schemas/Appointment" } }
+                }
+            },
+            "DoctorScheduleResponse": {
+                "type": "object",
+                "required": ["doctor", "appointments", "upcoming", "past", "patients"],
+                "properties": {
+                    "doctor": { "$ref": "#/components/schemas/Doctor" },
+                    "appointments": { "type": "array", "items": { "$ref": "#/components/schemas/Appointment" } },
+                    "upcoming": { "type": "array", "items": { "$ref": "#/components/schemas/Appointment" } },
+                    "past": { "type": "array", "items": { "$ref": "#/components/schemas/Appointment" } },
+                    "patients": { "type": "array", "items": { "$ref": "#/components/schemas/Patient" } }
+                }
+            },
+            "WorkingHoursRequest": {
+                "type": "object",
+                "required": ["start_working_hour", "end_working_hour"],
+                "properties": {
+                    "start_working_hour": { "type": "string", "example": "08:00" },
+                    "end_working_hour": { "type": "string", "example": "16:00" }
+                }
+            },
+            "FollowUpRequest": {
+                "type": "object",
+                "required": ["patient_id", "appointment_date", "start_time"],
+                "properties": {
+                    "patient_id": { "type": "integer", "minimum": 1 },
+                    "appointment_date": { "type": "string", "format": "date" },
+                    "start_time": { "type": "string", "example": "10:00" }
+                }
+            },
+            "CreateDoctorRequest": {
+                "type": "object",
+                "required": ["name", "start_working_hour", "end_working_hour"],
+                "properties": {
+                    "name": { "type": "string", "maxLength": 255 },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "description": "Email for the linked doctor user account."
+                    },
+                    "start_working_hour": { "type": "string", "example": "08:00" },
+                    "end_working_hour": { "type": "string", "example": "16:00" },
+                    "create_user": {
+                        "type": "boolean",
+                        "description": "Provision a new doctor user with the default password instead of linking an existing one."
+                    }
+                }
+            },
+            "UpdateDoctorRequest": {
+                "type": "object",
+                "required": ["name", "start_working_hour", "end_working_hour"],
+                "properties": {
+                    "name": { "type": "string", "maxLength": 255 },
+                    "start_working_hour": { "type": "string", "example": "09:00" },
+                    "end_working_hour": { "type": "string", "example": "17:00" }
+                }
+            },
+            "AdminBookRequest": {
+                "type": "object",
+                "required": ["doctor_id", "patient_id", "appointment_date", "start_time"],
+                "properties": {
+                    "doctor_id": { "type": "integer", "minimum": 1 },
+                    "patient_id": { "type": "integer", "minimum": 1 },
+                    "appointment_date": { "type": "string", "format": "date" },
+                    "start_time": { "type": "string", "example": "10:00" }
+                }
+            },
+            "AdminAppointmentsResponse": {
+                "type": "object",
+                "required": ["appointments", "patients"],
+                "properties": {
+                    "appointments": { "type": "array", "items": { "$ref": "#/components/schemas/Appointment" } },
+                    "patients": { "type": "array", "items": { "$ref": "#/components/schemas/Patient" } }
+                }
+            },
+            "UsersResponse": {
+                "type": "object",
+                "required": ["users"],
+                "properties": {
+                    "users": { "type": "array", "items": { "$ref": "#/components/schemas/User" } }
+                }
+            },
+            "RoleRequest": {
+                "type": "object",
+                "required": ["role"],
+                "properties": {
+                    "role": { "$ref": "#/components/schemas/Role" }
+                }
+            },
+            "ErrorCode": {
+                "type": "string",
+                "enum": [
+                    "INVALID_JSON",
+                    "INVALID_REQUEST",
+                    "INVALID_DATE",
+                    "INVALID_TIME",
+                    "DOCTOR_NOT_FOUND",
+                    "PATIENT_NOT_FOUND",
+                    "APPOINTMENT_NOT_FOUND",
+                    "SLOT_NOT_ALIGNED",
+                    "OUTSIDE_WORKING_HOURS",
+                    "TOO_SOON",
+                    "APPOINTMENT_IN_PAST",
+                    "BOOKING_WINDOW_EXCEEDED",
+                    "SLOT_TAKEN",
+                    "APPOINTMENT_ALREADY_CANCELLED",
+                    "INVALID_WORKING_HOURS",
+                    "INVALID_ROLE",
+                    "USER_NOT_FOUND",
+                    "USER_EMAIL_TAKEN",
+                    "DOCTOR_USER_LINKED",
+                    "FORBIDDEN",
+                    "INTERNAL_ERROR"
+                ]
+            },
+            "ErrorEnvelope": {
+                "type": "object",
+                "required": ["error"],
+                "properties": {
+                    "error": {
+                        "type": "object",
+                        "required": ["code", "message"],
+                        "properties": {
+                            "code": { "$ref": "#/components/schemas/ErrorCode" },
+                            "message": { "type": "string" },
+                            "details": { "type": "object" }
+                        }
+                    }
+                }
+            },
+            "MessageResponse": {
+                "type": "object",
+                "required": ["message"],
+                "properties": {
+                    "message": { "type": "string" }
+                }
+            }
         },
         "responses": {
-          "201": {
-            "description": "Appointment booked",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/Appointment" },
-                "example": {
-                  "id": 1,
-                  "doctor_id": 1,
-                  "patient_id": 1,
-                  "appointment_date": "2026-12-22",
-                  "start_time": "09:30",
-                  "end_time": "10:00",
-                  "status": "booked",
-                  "cancellation_reason": null,
-                  "cancelled_at": null,
-                  "created_at": "2026-12-21T09:15:22Z",
-                  "rescheduled_from_id": null
+            "ErrorResponse": {
+                "description": "Structured API error",
+                "content": {
+                    "application/json": {
+                        "schema": { "$ref": "#/components/schemas/ErrorEnvelope" },
+                        "example": {
+                            "error": {
+                                "code": "OUTSIDE_WORKING_HOURS",
+                                "message": "start time 18:30 is outside the doctor's working hours (10:00-18:00)",
+                                "details": { "start_time": "18:30", "shift_start": "10:00", "shift_end": "18:00" }
+                            }
+                        }
+                    }
                 }
-              }
-            }
-          },
-          "400": { "$ref": "#/components/responses/ErrorResponse" },
-          "404": { "$ref": "#/components/responses/ErrorResponse" },
-          "409": { "$ref": "#/components/responses/ErrorResponse" },
-          "422": { "$ref": "#/components/responses/ErrorResponse" }
-        }
-      }
-    },
-    "/api/appointments/{id}/cancel": {
-      "patch": {
-        "operationId": "cancelAppointment",
-        "summary": "Cancel a future booked appointment",
-        "parameters": [
-          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }
-        ],
-        "requestBody": {
-          "required": false,
-          "content": {
-            "application/json": {
-              "schema": { "$ref": "#/components/schemas/CancelAppointmentRequest" },
-              "example": { "reason": "Patient no longer needs the appointment" }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Appointment cancelled",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/Appointment" },
-                "example": {
-                  "id": 1,
-                  "doctor_id": 1,
-                  "patient_id": 1,
-                  "appointment_date": "2026-12-22",
-                  "start_time": "09:30",
-                  "end_time": "10:00",
-                  "status": "cancelled",
-                  "cancellation_reason": "Patient no longer needs the appointment",
-                  "cancelled_at": "2026-12-21T10:00:00Z",
-                  "created_at": "2026-12-21T09:15:22Z",
-                  "rescheduled_from_id": null
+            },
+            "UnauthenticatedResponse": {
+                "description": "Authentication required",
+                "content": {
+                    "application/json": {
+                        "schema": { "$ref": "#/components/schemas/MessageResponse" },
+                        "example": { "message": "Unauthenticated." }
+                    }
                 }
-              }
-            }
-          },
-          "400": { "$ref": "#/components/responses/ErrorResponse" },
-          "404": { "$ref": "#/components/responses/ErrorResponse" },
-          "409": { "$ref": "#/components/responses/ErrorResponse" },
-          "422": { "$ref": "#/components/responses/ErrorResponse" }
-        }
-      }
-    },
-    "/api/appointments/{id}/reschedule": {
-      "patch": {
-        "operationId": "rescheduleAppointment",
-        "summary": "Atomically reschedule a future booked appointment",
-        "parameters": [
-          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": { "$ref": "#/components/schemas/RescheduleAppointmentRequest" },
-              "example": { "new_appointment_date": "2026-12-23", "new_start_time": "10:00" }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "New appointment created; original cancelled",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/Appointment" },
-                "example": {
-                  "id": 2,
-                  "doctor_id": 1,
-                  "patient_id": 1,
-                  "appointment_date": "2026-12-23",
-                  "start_time": "10:00",
-                  "end_time": "10:30",
-                  "status": "booked",
-                  "cancellation_reason": null,
-                  "cancelled_at": null,
-                  "created_at": "2026-12-21T10:05:00Z",
-                  "rescheduled_from_id": 1
+            },
+            "ForbiddenResponse": {
+                "description": "Authenticated but not permitted to perform this action",
+                "content": {
+                    "application/json": {
+                        "schema": { "$ref": "#/components/schemas/MessageResponse" },
+                        "example": { "message": "This action is unauthorized." }
+                    }
                 }
-              }
             }
-          },
-          "400": { "$ref": "#/components/responses/ErrorResponse" },
-          "404": { "$ref": "#/components/responses/ErrorResponse" },
-          "409": { "$ref": "#/components/responses/ErrorResponse" },
-          "422": { "$ref": "#/components/responses/ErrorResponse" }
         }
-      }
-    },
-    "/api/patients/{id}/appointments": {
-      "get": {
-        "operationId": "listPatientAppointments",
-        "summary": "List upcoming (and optionally cancelled) appointments for a patient",
-        "parameters": [
-          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } },
-          { "name": "include_cancelled", "in": "query", "required": false, "schema": { "type": "boolean" } }
-        ],
-        "responses": {
-          "200": {
-            "description": "Patient appointments",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/PatientAppointmentsResponse" },
-                "example": { "patient_id": 1, "appointments": [] }
-              }
-            }
-          },
-          "400": { "$ref": "#/components/responses/ErrorResponse" },
-          "404": { "$ref": "#/components/responses/ErrorResponse" }
-        }
-      }
     }
-  },
-  "components": {
-    "schemas": {
-      "HealthResponse": {
-        "type": "object",
-        "required": ["status"],
-        "properties": { "status": { "type": "string" } }
-      },
-      "Doctor": {
-        "type": "object",
-        "required": ["id", "name", "start_working_hour", "end_working_hour"],
-        "properties": {
-          "id": { "type": "integer" },
-          "name": { "type": "string" },
-          "start_working_hour": { "type": "string" },
-          "end_working_hour": { "type": "string" }
-        }
-      },
-      "DoctorsResponse": {
-        "type": "object",
-        "required": ["doctors"],
-        "properties": {
-          "doctors": { "type": "array", "items": { "$ref": "#/components/schemas/Doctor" } }
-        }
-      },
-      "Slot": {
-        "type": "object",
-        "required": ["start", "end"],
-        "properties": {
-          "start": { "type": "string" },
-          "end": { "type": "string" }
-        }
-      },
-      "AvailabilityResponse": {
-        "type": "object",
-        "required": ["doctor_id", "date", "slots"],
-        "properties": {
-          "doctor_id": { "type": "integer" },
-          "date": { "type": "string" },
-          "slots": { "type": "array", "items": { "$ref": "#/components/schemas/Slot" } }
-        }
-      },
-      "Appointment": {
-        "type": "object",
-        "required": ["id", "doctor_id", "patient_id", "appointment_date", "start_time", "end_time", "status", "created_at"],
-        "properties": {
-          "id": { "type": "integer" },
-          "doctor_id": { "type": "integer" },
-          "patient_id": { "type": "integer" },
-          "appointment_date": { "type": "string" },
-          "start_time": { "type": "string" },
-          "end_time": { "type": "string" },
-          "status": { "type": "string", "enum": ["booked", "cancelled"] },
-          "cancellation_reason": { "type": ["string", "null"] },
-          "cancelled_at": { "type": ["string", "null"], "format": "date-time" },
-          "created_at": { "type": "string", "format": "date-time" },
-          "rescheduled_from_id": { "type": ["integer", "null"] }
-        }
-      },
-      "BookAppointmentRequest": {
-        "type": "object",
-        "required": ["doctor_id", "patient_id", "appointment_date", "start_time"],
-        "properties": {
-          "doctor_id": { "type": "integer", "minimum": 1 },
-          "patient_id": { "type": "integer", "minimum": 1 },
-          "appointment_date": { "type": "string", "format": "date" },
-          "start_time": { "type": "string" }
-        }
-      },
-      "CancelAppointmentRequest": {
-        "type": "object",
-        "properties": {
-          "appointment_id": { "type": "integer", "minimum": 1 },
-          "reason": { "type": ["string", "null"] }
-        }
-      },
-      "RescheduleAppointmentRequest": {
-        "type": "object",
-        "required": ["new_appointment_date", "new_start_time"],
-        "properties": {
-          "new_appointment_date": { "type": "string", "format": "date" },
-          "new_start_time": { "type": "string" }
-        }
-      },
-      "PatientAppointmentsResponse": {
-        "type": "object",
-        "required": ["patient_id", "appointments"],
-        "properties": {
-          "patient_id": { "type": "integer" },
-          "appointments": { "type": "array", "items": { "$ref": "#/components/schemas/Appointment" } }
-        }
-      },
-      "ErrorCode": {
-        "type": "string",
-        "enum": [
-          "INVALID_JSON",
-          "INVALID_REQUEST",
-          "INVALID_DATE",
-          "INVALID_TIME",
-          "DOCTOR_NOT_FOUND",
-          "PATIENT_NOT_FOUND",
-          "APPOINTMENT_NOT_FOUND",
-          "SLOT_NOT_ALIGNED",
-          "OUTSIDE_WORKING_HOURS",
-          "TOO_SOON",
-          "APPOINTMENT_IN_PAST",
-          "SLOT_TAKEN",
-          "APPOINTMENT_ALREADY_CANCELLED",
-          "INTERNAL_ERROR"
-        ]
-      },
-      "ErrorEnvelope": {
-        "type": "object",
-        "required": ["error"],
-        "properties": {
-          "error": {
-            "type": "object",
-            "required": ["code", "message"],
-            "properties": {
-              "code": { "$ref": "#/components/schemas/ErrorCode" },
-              "message": { "type": "string" },
-              "details": { "type": "object" }
-            }
-          }
-        }
-      }
-    },
-    "responses": {
-      "ErrorResponse": {
-        "description": "Structured API error",
-        "content": {
-          "application/json": {
-            "schema": { "$ref": "#/components/schemas/ErrorEnvelope" },
-            "example": {
-              "error": {
-                "code": "OUTSIDE_WORKING_HOURS",
-                "message": "start time 18:30 is outside the doctor's working hours (10:00-18:00)",
-                "details": { "start_time": "18:30", "shift_start": "10:00", "shift_end": "18:00" }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
 }

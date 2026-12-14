@@ -6,7 +6,6 @@ import { type Appointment, type Doctor, type Patient } from '../../types/clinic'
 
 interface AppointmentsProps {
     patient: Patient;
-    patients: Patient[];
     doctors: Doctor[];
     appointments: Appointment[];
     includeCancelled: boolean;
@@ -16,7 +15,6 @@ interface AppointmentsProps {
 
 export default function AppointmentsPage({
     patient,
-    patients,
     doctors,
     appointments,
     includeCancelled,
@@ -31,16 +29,8 @@ export default function AppointmentsPage({
 
     const doctorById = new Map(doctors.map((d) => [d.id, d]));
 
-    const handlePatientChange = (id: number) => {
-        window.localStorage.setItem('clinic_patient_id', String(id));
-        router.get(`/patients/${id}/appointments`, includeCancelled ? { include_cancelled: 'true' } : {});
-    };
-
     const toggleCancelled = () => {
-        router.get(
-            `/patients/${patient.id}/appointments`,
-            includeCancelled ? {} : { include_cancelled: 'true' },
-        );
+        router.get(`/patients/${patient.id}/appointments`, includeCancelled ? {} : { include_cancelled: 'true' });
     };
 
     const submitCancel = (id: number) => {
@@ -74,20 +64,13 @@ export default function AppointmentsPage({
     return (
         <>
             <Head title={`${patient.name} — Appointments`} />
-            <ClinicLayout
-                patients={patients}
-                activePatientId={patient.id}
-                onPatientChange={handlePatientChange}
-                clinicTz={clinicTz}
-            >
+            <ClinicLayout clinicTz={clinicTz}>
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
                             Appointments for {patient.name}
                         </h1>
-                        <p className="mt-1 text-sm text-slate-600">
-                            Upcoming bookings sorted chronologically.
-                        </p>
+                        <p className="mt-1 text-sm text-slate-600">Upcoming bookings sorted chronologically.</p>
                     </div>
 
                     <div className="flex items-center gap-3">
@@ -144,7 +127,9 @@ export default function AppointmentsPage({
                                             </div>
                                             <p className="mt-1 text-sm text-slate-600">
                                                 {doc ? doc.name : `Doctor #${appt.doctor_id}`}
-                                                {appt.rescheduled_from_id ? ` · Rescheduled from #${appt.rescheduled_from_id}` : ''}
+                                                {appt.rescheduled_from_id
+                                                    ? ` · Rescheduled from #${appt.rescheduled_from_id}`
+                                                    : ''}
                                             </p>
                                             {appt.cancellation_reason && (
                                                 <p className="mt-1 text-xs text-slate-500">
