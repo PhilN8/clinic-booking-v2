@@ -21,6 +21,8 @@ export interface Patient {
     id: number;
     user_id?: number | null;
     name: string;
+    email?: string | null;
+    phone?: string | null;
 }
 
 export interface ManagedUser {

@@ -100,31 +100,31 @@ func TestBookingValidationAndDoubleBookingProtection(t *testing.T) {
 
 	// Unknown JSON field rejected
 	unknownRes := client.PostJSON("/api/appointments", map[string]any{
-		"doctor_id": 1, "patient_name": "Guest A", "appointment_date": "2026-12-22", "start_time": "09:30", "extra": true,
+		"doctor_id": 1, "patient_name": "Guest A", "patient_email": "guest@example.com", "appointment_date": "2026-12-22", "start_time": "09:30", "extra": true,
 	}).AssertStatus(http.StatusBadRequest)
 	assertErrorCode(t, unknownRes.Body, "INVALID_JSON")
 
 	// Outside working hours
 	outsideRes := client.PostJSON("/api/appointments", map[string]any{
-		"doctor_id": 1, "patient_name": "Guest A", "appointment_date": "2026-12-22", "start_time": "17:00",
+		"doctor_id": 1, "patient_name": "Guest A", "patient_email": "guest@example.com", "appointment_date": "2026-12-22", "start_time": "17:00",
 	}).AssertStatus(http.StatusUnprocessableEntity)
 	assertErrorCode(t, outsideRes.Body, "OUTSIDE_WORKING_HOURS")
 
 	// Off-grid
 	offGridRes := client.PostJSON("/api/appointments", map[string]any{
-		"doctor_id": 1, "patient_name": "Guest A", "appointment_date": "2026-12-22", "start_time": "09:15",
+		"doctor_id": 1, "patient_name": "Guest A", "patient_email": "guest@example.com", "appointment_date": "2026-12-22", "start_time": "09:15",
 	}).AssertStatus(http.StatusUnprocessableEntity)
 	assertErrorCode(t, offGridRes.Body, "SLOT_NOT_ALIGNED")
 
 	// Inside 1-hour window (at 08:00, 08:30 is <1h away; doctor 2 starts at 08:00)
 	tooSoonRes := client.PostJSON("/api/appointments", map[string]any{
-		"doctor_id": 2, "patient_name": "Guest A", "appointment_date": "2026-12-22", "start_time": "08:30",
+		"doctor_id": 2, "patient_name": "Guest A", "patient_email": "guest@example.com", "appointment_date": "2026-12-22", "start_time": "08:30",
 	}).AssertStatus(http.StatusUnprocessableEntity)
 	assertErrorCode(t, tooSoonRes.Body, "TOO_SOON")
 
 	// Valid booking at exactly 60 minutes away (09:00)
 	createdRes := client.PostJSON("/api/appointments", map[string]any{
-		"doctor_id": 1, "patient_name": "Guest A", "appointment_date": "2026-12-22", "start_time": "09:00",
+		"doctor_id": 1, "patient_name": "Guest A", "patient_email": "guest@example.com", "appointment_date": "2026-12-22", "start_time": "09:00",
 	}).AssertCreated()
 
 	var appt models.Appointment
@@ -137,7 +137,7 @@ func TestBookingValidationAndDoubleBookingProtection(t *testing.T) {
 
 	// Sequential double booking -> 409 SLOT_TAKEN
 	dupRes := client.PostJSON("/api/appointments", map[string]any{
-		"doctor_id": 1, "patient_name": "Guest B", "appointment_date": "2026-12-22", "start_time": "09:00",
+		"doctor_id": 1, "patient_name": "Guest B", "patient_email": "guest@example.com", "appointment_date": "2026-12-22", "start_time": "09:00",
 	}).AssertStatus(http.StatusConflict)
 	assertErrorCode(t, dupRes.Body, "SLOT_TAKEN")
 }
@@ -156,6 +156,7 @@ func TestConcurrentDoubleBookingAllowsOnlyOne(t *testing.T) {
 			res := client.PostJSON("/api/appointments", map[string]any{
 				"doctor_id":        1,
 				"patient_name":     "Concurrent Guest",
+				"patient_email":    "concurrent@example.com",
 				"appointment_date": "2026-12-22",
 				"start_time":       "11:00",
 			})

@@ -30,10 +30,14 @@ export default function DoctorPage({
     const isPatient = authUser !== null && authUser.role === 'patient';
     const [selectedStart, setSelectedStart] = useState<string>('');
     const [guestName, setGuestName] = useState<string>('');
+    const [guestEmail, setGuestEmail] = useState<string>('');
+    const [guestPhone, setGuestPhone] = useState<string>('');
 
     const form = useForm({
         doctor_id: doctor.id,
         patient_name: '',
+        patient_email: '',
+        patient_phone: '',
         appointment_date: date,
         start_time: '',
     });
@@ -48,6 +52,8 @@ export default function DoctorPage({
         form.setData({
             doctor_id: doctor.id,
             patient_name: guestName,
+            patient_email: guestEmail,
+            patient_phone: guestPhone,
             appointment_date: date,
             start_time: start,
         });
@@ -58,7 +64,9 @@ export default function DoctorPage({
         if (!selectedStart) return;
         form.transform((data) => ({
             ...data,
-            patient_name: authUser ? '' : guestName,
+            patient_name: isPatient ? '' : guestName,
+            patient_email: isPatient ? '' : guestEmail,
+            patient_phone: isPatient ? '' : guestPhone,
             appointment_date: date,
             start_time: selectedStart,
         }));
@@ -71,7 +79,7 @@ export default function DoctorPage({
             <ClinicLayout clinicTz={clinicTz}>
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                     <div>
-                        <Link href="/" className="text-sm font-medium text-slate-600 hover:text-slate-900">
+                        <Link href="/doctors" className="text-sm font-medium text-slate-600 hover:text-slate-900">
                             &larr; All Doctors
                         </Link>
                         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">{doctor.name}</h1>
@@ -93,17 +101,23 @@ export default function DoctorPage({
                     </label>
                 </div>
 
-                {!authUser && (
+                {!isPatient && (
                     <div className="mb-6 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
-                        Guests can book up to {maxBookingDays} days ahead.{' '}
-                        <Link href="/register" className="font-medium text-sky-700 hover:text-sky-800">
-                            Register
-                        </Link>{' '}
-                        or{' '}
-                        <Link href="/login" className="font-medium text-sky-700 hover:text-sky-800">
-                            log in
-                        </Link>{' '}
-                        to book up to 30 days ahead, receive email confirmations, and manage appointments online.
+                        Guest bookings can be made up to {maxBookingDays} days ahead. Provide an email address to
+                        receive appointment confirmations.{' '}
+                        {!authUser && (
+                            <>
+                                Patient accounts can book up to 30 days ahead and manage appointments online.{' '}
+                                <Link href="/register" className="font-medium text-sky-700 hover:text-sky-800">
+                                    Register
+                                </Link>{' '}
+                                or{' '}
+                                <Link href="/login" className="font-medium text-sky-700 hover:text-sky-800">
+                                    log in
+                                </Link>
+                                .
+                            </>
+                        )}
                     </div>
                 )}
 
@@ -144,20 +158,72 @@ export default function DoctorPage({
                                 })}
                             </div>
 
-                            {!authUser && (
-                                <div className="mt-5 max-w-sm">
-                                    <label htmlFor="patient_name" className="block text-sm font-medium text-slate-700">
-                                        Your Full Name
-                                    </label>
-                                    <input
-                                        id="patient_name"
-                                        type="text"
-                                        required
-                                        placeholder="e.g. Samuel Kiprop"
-                                        value={guestName}
-                                        onChange={(e) => setGuestName(e.target.value)}
-                                        className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-600 focus:outline-none"
-                                    />
+                            {!isPatient && (
+                                <div className="mt-5 grid max-w-2xl gap-4 sm:grid-cols-2">
+                                    <div>
+                                        <label
+                                            htmlFor="patient_name"
+                                            className="block text-sm font-medium text-slate-700"
+                                        >
+                                            Your Full Name
+                                        </label>
+                                        <input
+                                            id="patient_name"
+                                            type="text"
+                                            required
+                                            placeholder="e.g. Samuel Kiprop"
+                                            value={guestName}
+                                            onChange={(e) => setGuestName(e.target.value)}
+                                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-600 focus:outline-none"
+                                        />
+                                        {form.errors.patient_name && (
+                                            <p className="mt-1 text-xs text-red-600">{form.errors.patient_name}</p>
+                                        )}
+                                    </div>
+                                    <div>
+                                        <label
+                                            htmlFor="patient_email"
+                                            className="block text-sm font-medium text-slate-700"
+                                        >
+                                            Email address
+                                        </label>
+                                        <input
+                                            id="patient_email"
+                                            type="email"
+                                            required={!guestPhone.trim()}
+                                            placeholder="you@example.com"
+                                            value={guestEmail}
+                                            onChange={(e) => setGuestEmail(e.target.value)}
+                                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-600 focus:outline-none"
+                                        />
+                                        {form.errors.patient_email && (
+                                            <p className="mt-1 text-xs text-red-600">{form.errors.patient_email}</p>
+                                        )}
+                                    </div>
+                                    <div>
+                                        <label
+                                            htmlFor="patient_phone"
+                                            className="block text-sm font-medium text-slate-700"
+                                        >
+                                            Phone number
+                                        </label>
+                                        <input
+                                            id="patient_phone"
+                                            type="tel"
+                                            required={!guestEmail.trim()}
+                                            placeholder="Phone number"
+                                            value={guestPhone}
+                                            onChange={(e) => setGuestPhone(e.target.value)}
+                                            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-600 focus:outline-none"
+                                        />
+                                        {form.errors.patient_phone && (
+                                            <p className="mt-1 text-xs text-red-600">{form.errors.patient_phone}</p>
+                                        )}
+                                    </div>
+                                    <p className="self-end text-xs text-slate-500">
+                                        Provide an email address or phone number. Email guests receive booking and
+                                        schedule updates; phone numbers are for clinic follow-up.
+                                    </p>
                                 </div>
                             )}
 
@@ -201,7 +267,12 @@ export default function DoctorPage({
 
                                 <button
                                     type="submit"
-                                    disabled={!selectedStart || (!authUser && !guestName.trim()) || form.processing}
+                                    disabled={
+                                        !selectedStart ||
+                                        (!isPatient &&
+                                            (!guestName.trim() || (!guestEmail.trim() && !guestPhone.trim()))) ||
+                                        form.processing
+                                    }
                                     className="rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-sky-800 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     {form.processing ? 'Booking...' : 'Confirm Booking'}

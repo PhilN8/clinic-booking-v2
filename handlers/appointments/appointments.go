@@ -15,11 +15,13 @@ import (
 )
 
 type bookRequest struct {
-	DoctorID        int64  `json:"doctor_id"`
-	PatientID       int64  `json:"patient_id"`
-	PatientName     string `json:"patient_name"`
-	AppointmentDate string `json:"appointment_date"`
-	StartTime       string `json:"start_time"`
+	DoctorID        int64   `json:"doctor_id"`
+	PatientID       int64   `json:"patient_id"`
+	PatientName     string  `json:"patient_name"`
+	PatientEmail    *string `json:"patient_email"`
+	PatientPhone    *string `json:"patient_phone"`
+	AppointmentDate string  `json:"appointment_date"`
+	StartTime       string  `json:"start_time"`
 }
 
 func Store(r *web.Request) *web.Response {
@@ -54,7 +56,7 @@ func Store(r *web.Request) *web.Response {
 		if req.PatientID > 0 && req.PatientName == "" {
 			return web.Abort(http.StatusUnauthorized)
 		}
-		appt, err := actions.BookAppointmentForGuest(r, req.DoctorID, req.PatientName, req.AppointmentDate, req.StartTime)
+		appt, err := actions.BookAppointmentForGuest(r, req.DoctorID, req.PatientName, req.PatientEmail, req.PatientPhone, req.AppointmentDate, req.StartTime)
 		if err != nil {
 			return apierr.Fail(err)
 		}
@@ -85,7 +87,7 @@ func Store(r *web.Request) *web.Response {
 	if req.PatientID > 0 {
 		appt, err = actions.BookAppointment(r, req.DoctorID, req.PatientID, req.AppointmentDate, req.StartTime)
 	} else {
-		appt, err = actions.BookAppointmentForGuest(r, req.DoctorID, req.PatientName, req.AppointmentDate, req.StartTime)
+		appt, err = actions.BookAppointmentForGuest(r, req.DoctorID, req.PatientName, req.PatientEmail, req.PatientPhone, req.AppointmentDate, req.StartTime)
 	}
 	if err != nil {
 		return apierr.Fail(err)

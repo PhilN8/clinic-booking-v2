@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
 	"app/models"
@@ -145,7 +146,7 @@ func TestSharedInertiaAuthPropsAndInvalidBearerToken(t *testing.T) {
 	}).AssertRedirect("/my/appointments")
 
 	client.Get("/").AssertOK().
-		AssertInertia("Clinic/Index").
+		AssertInertia("Clinic/Home").
 		AssertProp("auth.user.email", "patient@clinic.local").
 		AssertProp("auth.user.role", "patient").
 		AssertProp("auth.user.patient_id", 1)
@@ -154,4 +155,25 @@ func TestSharedInertiaAuthPropsAndInvalidBearerToken(t *testing.T) {
 	client.WithHeader("Authorization", "Bearer not-a-real-token").
 		GetJSON("/api/auth/me").
 		AssertStatus(http.StatusUnauthorized)
+}
+
+func TestLoginShowsDemoPatientCredentialsOutsideProduction(t *testing.T) {
+	client := tests.New(t)
+
+	client.Get("/login").AssertOK().
+		AssertInertia("Auth/Login").
+		AssertProp("demoPatient.email", "patient@clinic.local").
+		AssertProp("demoPatient.password", "password")
+}
+
+func TestLoginHidesDemoPatientCredentialsInProduction(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{
+		"APP_ENV": "production",
+		"APP_URL": "http://example.com",
+	}))
+
+	client.Get("/login").AssertOK().
+		AssertInertia("Auth/Login").
+		AssertDontSee("patient@clinic.local").
+		AssertDontSee(`"password":"password"`)
 }

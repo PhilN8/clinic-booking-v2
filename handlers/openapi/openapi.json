@@ -174,7 +174,7 @@
         "/api/appointments": {
             "post": {
                 "operationId": "bookAppointment",
-                "summary": "Book a 30-minute appointment (guests may use patient_name; registered patients may omit patient_id)",
+                "summary": "Book a 30-minute appointment (guests provide patient_name and at least one contact method; registered patients may omit patient_id)",
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -185,6 +185,7 @@
                                     "value": {
                                         "doctor_id": 1,
                                         "patient_name": "Guest Walkin",
+                                        "patient_email": "guest@example.com",
                                         "appointment_date": "2026-12-22",
                                         "start_time": "10:00"
                                     }
@@ -643,6 +644,23 @@
                     "name": { "type": "string" }
                 }
             },
+            "StaffPatientContact": {
+                "type": "object",
+                "required": ["id", "name"],
+                "properties": {
+                    "id": { "type": "integer" },
+                    "name": { "type": "string" },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "description": "Guest contact information visible only to staff authorized to view the appointment."
+                    },
+                    "phone": {
+                        "type": "string",
+                        "description": "Guest contact information visible only to staff authorized to view the appointment."
+                    }
+                }
+            },
             "Slot": {
                 "type": "object",
                 "required": ["start", "end"],
@@ -698,6 +716,7 @@
             "BookAppointmentRequest": {
                 "type": "object",
                 "required": ["doctor_id", "appointment_date", "start_time"],
+                "description": "For guest bookings, patient_name and at least one of patient_email or patient_phone are required. Registered patient bookings do not require guest contact fields.",
                 "properties": {
                     "doctor_id": { "type": "integer", "minimum": 1 },
                     "patient_id": {
@@ -707,8 +726,11 @@
                     },
                     "patient_name": {
                         "type": "string",
+                        "maxLength": 255,
                         "description": "Full name for a guest booking (creates a patient row with user_id = NULL)."
                     },
+                    "patient_email": { "type": "string", "format": "email", "maxLength": 255 },
+                    "patient_phone": { "type": "string", "maxLength": 50 },
                     "appointment_date": { "type": "string", "format": "date" },
                     "start_time": { "type": "string", "example": "09:30" }
                 }
@@ -754,7 +776,7 @@
                     "appointments": { "type": "array", "items": { "$ref": "#/components/schemas/Appointment" } },
                     "upcoming": { "type": "array", "items": { "$ref": "#/components/schemas/Appointment" } },
                     "past": { "type": "array", "items": { "$ref": "#/components/schemas/Appointment" } },
-                    "patients": { "type": "array", "items": { "$ref": "#/components/schemas/Patient" } }
+                    "patients": { "type": "array", "items": { "$ref": "#/components/schemas/StaffPatientContact" } }
                 }
             },
             "WorkingHoursRequest": {
@@ -816,7 +838,7 @@
                 "required": ["appointments", "patients"],
                 "properties": {
                     "appointments": { "type": "array", "items": { "$ref": "#/components/schemas/Appointment" } },
-                    "patients": { "type": "array", "items": { "$ref": "#/components/schemas/Patient" } }
+                    "patients": { "type": "array", "items": { "$ref": "#/components/schemas/StaffPatientContact" } }
                 }
             },
             "UsersResponse": {

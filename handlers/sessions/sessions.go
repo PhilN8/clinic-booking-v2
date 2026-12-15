@@ -4,6 +4,7 @@ import (
 	"log/slog"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/config"
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -11,6 +12,11 @@ import (
 
 	"app/logging"
 	"app/models"
+)
+
+const (
+	demoPatientEmail    = "patient@clinic.local"
+	demoPatientPassword = "password"
 )
 
 type Login struct {
@@ -27,7 +33,15 @@ func (f *Login) Rules() validation.Rules {
 }
 
 func Create(r *web.Request) *web.Response {
-	return inertia.Render("Auth/Login", nil)
+	props := inertia.Props{}
+	if config.From(r).App.Env != config.Production {
+		props["demoPatient"] = map[string]string{
+			"email":    demoPatientEmail,
+			"password": demoPatientPassword,
+		}
+	}
+
+	return inertia.Render("Auth/Login", props)
 }
 
 func Store(r *web.Request) *web.Response {

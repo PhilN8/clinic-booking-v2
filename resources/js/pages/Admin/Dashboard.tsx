@@ -446,6 +446,16 @@ export default function AdminDashboard({
                                             </td>
                                             <td className="px-3 py-2.5 text-slate-700">
                                                 {patient ? patient.name : `Patient #${appt.patient_id}`}
+                                                {patient?.email && (
+                                                    <span className="block text-xs text-slate-500">
+                                                        {patient.email}
+                                                    </span>
+                                                )}
+                                                {patient?.phone && (
+                                                    <span className="block text-xs text-slate-500">
+                                                        {patient.phone}
+                                                    </span>
+                                                )}
                                             </td>
                                             <td className="px-3 py-2.5">
                                                 {/* Cancelled badge avoids red so red stays reserved for errors/urgency. */}

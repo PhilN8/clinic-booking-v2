@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	netmail "net/mail"
 	"strings"
 	"time"
 
@@ -34,8 +35,8 @@ func ListDoctors(ctx context.Context) ([]models.Doctor, error) {
 	return doctors, nil
 }
 
-func ListPatients(ctx context.Context) ([]models.Patient, error) {
-	patients, err := db.Select[models.Patient](ctx, "SELECT id, name FROM patients ORDER BY id")
+func ListPatients(ctx context.Context) ([]models.PatientContact, error) {
+	patients, err := db.Select[models.PatientContact](ctx, "SELECT id, name, email, phone FROM patients ORDER BY id")
 	if err != nil {
 		return nil, fmt.Errorf("list patients: %w", err)
 	}
@@ -63,7 +64,7 @@ func GetPatient(ctx context.Context, id int64) (models.Patient, error) {
 		return models.Patient{}, ErrInvalidRequest("patient id must be a positive integer")
 	}
 
-	patient, err := db.SelectOne[models.Patient](ctx, "SELECT id, name FROM patients WHERE id = ?", id)
+	patient, err := db.SelectOne[models.Patient](ctx, "SELECT id, user_id, name, email, phone FROM patients WHERE id = ?", id)
 	if db.IsNotFound(err) {
 		return models.Patient{}, NewAPIError(http.StatusNotFound, CodePatientNotFound, fmt.Sprintf("patient %d not found", id), map[string]any{"patient_id": id})
 	}
@@ -226,19 +227,16 @@ func bookAppointmentWithWindow(ctx context.Context, doctorID, patientID int64, d
 	return appt, nil
 }
 
-func BookAppointmentForGuest(ctx context.Context, doctorID int64, patientName, dateStr, startTimeStr string) (models.Appointment, error) {
+func BookAppointmentForGuest(ctx context.Context, doctorID int64, patientName string, patientEmail, patientPhone *string, dateStr, startTimeStr string) (models.Appointment, error) {
 	logging.Add(ctx,
 		slog.Int64("doctor_id", doctorID),
 		slog.String("appointment_date", dateStr),
 		slog.String("start_time", startTimeStr),
 	)
 
-	name := strings.TrimSpace(patientName)
-	if name == "" {
-		return models.Appointment{}, ErrInvalidRequest("patient_name is required for guest booking")
-	}
-	if len(name) > 255 {
-		return models.Appointment{}, ErrInvalidRequest("patient_name must be 255 characters or fewer")
+	name, email, phone, err := normalizeGuestContact(patientName, patientEmail, patientPhone)
+	if err != nil {
+		return models.Appointment{}, err
 	}
 
 	parsedDate, err := ParseDate(dateStr)
@@ -273,8 +271,10 @@ func BookAppointmentForGuest(ctx context.Context, doctorID int64, patientName, d
 	}
 
 	patient, err := db.SelectOne[models.Patient](ctx,
-		`INSERT INTO patients (name, user_id) VALUES (?, NULL) RETURNING id, user_id, name`,
-		name,
+		`INSERT INTO patients (name, user_id, email, phone)
+		 VALUES (?, NULL, ?, ?)
+		 RETURNING id, user_id, name, email, phone`,
+		name, email, phone,
 	)
 	if err != nil {
 		return models.Appointment{}, fmt.Errorf("create guest patient: %w", err)
@@ -290,6 +290,49 @@ func BookAppointmentForGuest(ctx context.Context, doctorID int64, patientName, d
 	logging.Add(ctx, slog.Int64("patient_id", patient.ID), slog.Int64("appointment_id", appt.ID))
 
 	return appt, nil
+}
+
+func normalizeGuestContact(name string, email, phone *string) (string, *string, *string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "", nil, nil, NewAPIError(http.StatusUnprocessableEntity, CodeInvalidRequest, "patient_name is required for guest booking", map[string]any{"field": "patient_name"})
+	}
+	if len(name) > 255 {
+		return "", nil, nil, NewAPIError(http.StatusUnprocessableEntity, CodeInvalidRequest, "patient_name must be 255 characters or fewer", map[string]any{"field": "patient_name"})
+	}
+
+	if email != nil {
+		value := strings.ToLower(strings.TrimSpace(*email))
+		if value == "" {
+			email = nil
+		} else {
+			address, err := netmail.ParseAddress(value)
+			if err != nil || address.Address != value {
+				return "", nil, nil, NewAPIError(http.StatusUnprocessableEntity, CodeInvalidRequest, "patient_email must be a valid email address", map[string]any{"field": "patient_email"})
+			}
+			if len(value) > 255 {
+				return "", nil, nil, NewAPIError(http.StatusUnprocessableEntity, CodeInvalidRequest, "patient_email must be 255 characters or fewer", map[string]any{"field": "patient_email"})
+			}
+			email = &value
+		}
+	}
+
+	if phone != nil {
+		value := strings.TrimSpace(*phone)
+		if value == "" {
+			phone = nil
+		} else {
+			if len(value) > 50 {
+				return "", nil, nil, NewAPIError(http.StatusUnprocessableEntity, CodeInvalidRequest, "patient_phone must be 50 characters or fewer", map[string]any{"field": "patient_phone"})
+			}
+			phone = &value
+		}
+	}
+
+	if email == nil && phone == nil {
+		return "", nil, nil, NewAPIError(http.StatusUnprocessableEntity, CodeInvalidRequest, "provide a patient_email or patient_phone for guest booking", map[string]any{"fields": []string{"patient_email", "patient_phone"}})
+	}
+	return name, email, phone, nil
 }
 
 func CancelAppointment(ctx context.Context, id int64, reason *string) (models.Appointment, error) {

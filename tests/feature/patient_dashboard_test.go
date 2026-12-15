@@ -64,7 +64,7 @@ func TestPatientDashboardAndMemberBookingWindow(t *testing.T) {
 
 	// A guest is limited to 7 days; the same date is fine for a logged-in patient.
 	guestTooFar := client.PostJSON("/api/appointments", map[string]any{
-		"doctor_id": 1, "patient_name": "Late Guest",
+		"doctor_id": 1, "patient_name": "Late Guest", "patient_phone": "0712345678",
 		"appointment_date": "2026-12-30", "start_time": "09:00",
 	}).AssertStatus(http.StatusUnprocessableEntity)
 	assertErrorCode(t, guestTooFar.Body, "BOOKING_WINDOW_EXCEEDED")
@@ -314,7 +314,7 @@ func TestGuestBookingQueuesNoMail(t *testing.T) {
 	client.TravelTo(time.Date(2026, 12, 22, 8, 0, 0, 0, nairobiLoc(t)))
 
 	client.PostJSON("/api/appointments", map[string]any{
-		"doctor_id": 1, "patient_name": "Mail-Free Guest",
+		"doctor_id": 1, "patient_name": "Mail-Free Guest", "patient_phone": "0712345678",
 		"appointment_date": "2026-12-22", "start_time": "09:00",
 	}).AssertCreated()
 

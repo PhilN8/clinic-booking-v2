@@ -40,6 +40,9 @@ export default function ClinicLayout({
                         </Link>
                         <nav className="flex items-center gap-4 text-sm font-medium text-slate-600">
                             <Link href="/" className="hover:text-slate-900">
+                                Home
+                            </Link>
+                            <Link href="/doctors" className="hover:text-slate-900">
                                 Doctors
                             </Link>
                             {authUser?.role === 'patient' && (
@@ -103,6 +106,9 @@ export default function ClinicLayout({
                             </div>
                         ) : (
                             <div className="flex items-center gap-2">
+                                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
+                                    Guest
+                                </span>
                                 <Link
                                     href="/login"
                                     className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
