@@ -57,5 +57,5 @@ All non-2xx JSON API responses return:
 
 ## Known Limitations
 - Doctors work all 7 days of the week with a single daily shift window.
-- No authentication, pagination, or email/SMS notifications.
+- No pagination or SMS notifications. Guest booking is public; guest email addresses receive appointment confirmations and clinic-initiated cancellation/reschedule updates.
 - Wall-clock `DATE`/`TIME` storage assumes `CLINIC_TZ` has a fixed UTC offset without DST transitions (such as `Africa/Nairobi`).

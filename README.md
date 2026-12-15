@@ -19,8 +19,9 @@ A clinic appointment booking system built with **Laravel for Go** (`go.laravel.c
 
 ### Key Decisions & Trade-offs
 - **Laravel for Go + Inertia React:** Uses `routes/api.go` under `/api/...` for the JSON API and `routes/web.go` for Inertia React pages, keeping business logic in `actions/` and HTTP concerns in lean resource `handlers/`.
-- **Public patient flow (non-goal: auth):** Authentication and authorization are omitted per scope; the Inertia UI includes a patient switcher for the two seeded patients.
+- **Patient and guest flows:** Patient accounts use session authentication and role-based authorization; guest appointment booking remains public and collects contact details for appointment follow-up. The login page surfaces seeded patient credentials outside production without automatically signing users in.
 - **7-day single shift:** Doctors work all 7 days with one daily window (`start_working_hour` to `end_working_hour`).
+- **Booking windows:** Guests can book up to 7 days ahead; signed-in patients can book up to 30 days ahead and manage appointments online.
 
 ## API & OpenAPI
 - JSON API endpoints live under `/api/...` (`/api/doctors`, `/api/doctors/{id}`, `/api/doctors/{id}/availability`, `/api/appointments`, `/api/appointments/{id}/cancel`, `/api/appointments/{id}/reschedule`, `/api/patients/{id}/appointments`, `/api/healthz`).
