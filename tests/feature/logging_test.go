@@ -7,7 +7,11 @@ import (
 	"testing"
 	"time"
 
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
 
 	"app/database/factories"
 	"app/models"
@@ -262,6 +266,31 @@ func TestProbePathsLogAtDebug(t *testing.T) {
 	assertField(t, event, "level", "DEBUG")
 }
 
+func TestModelsProbeLogsAtDebug(t *testing.T) {
+	logs := tests.CaptureLogs()
+	client := tests.New(t, logs.Option())
+
+	client.Get("/v1/models").AssertStatus(http.StatusNotFound)
+
+	event := onlyRequestEvent(t, logs)
+
+	assertField(t, event, "path", "/v1/models")
+	assertField(t, event, "status", float64(http.StatusNotFound))
+	assertField(t, event, "level", "DEBUG")
+}
+
+func TestServerErrorsLogAtError(t *testing.T) {
+	logs := tests.CaptureLogs()
+	client := tests.New(t, logs.Option(), serverErrorRoute())
+
+	client.Get("/test/server-error").AssertStatus(http.StatusInternalServerError)
+
+	event := onlyRequestEvent(t, logs)
+
+	assertField(t, event, "outcome", "server_error")
+	assertField(t, event, "level", "ERROR")
+}
+
 func onlyRequestEvent(t *testing.T, logs *tests.Logs) map[string]any {
 	t.Helper()
 
@@ -282,6 +311,18 @@ func lastRequestEvent(t *testing.T, logs *tests.Logs) map[string]any {
 	}
 
 	return events[len(events)-1]
+}
+
+func serverErrorRoute() laraveltest.Option {
+	return laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		existingWebRoutes := options.Routes.Web
+		options.Routes.Web = func(route *routing.Router, cfg *config.Config) {
+			route.Get("/test/server-error", func(*web.Request) *web.Response {
+				return web.Abort(http.StatusInternalServerError)
+			})
+			existingWebRoutes(route, cfg)
+		}
+	})
 }
 
 func assertNonEmptyStringField(t *testing.T, event map[string]any, key string) {
