@@ -3,7 +3,14 @@ import { type FormEvent } from 'react';
 
 import ClinicLayout from '../../layouts/ClinicLayout';
 
-export default function Login() {
+interface LoginProps {
+    demoPatient?: {
+        email: string;
+        password: string;
+    };
+}
+
+export default function Login({ demoPatient }: LoginProps) {
     const form = useForm({
         email: '',
         password: '',
@@ -24,6 +31,31 @@ export default function Login() {
                     <p className="mt-1 text-sm text-slate-600">
                         Sign in to manage your appointments or clinic schedule.
                     </p>
+
+                    {demoPatient && (
+                        <div className="mt-5 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-slate-700">
+                            <h2 className="font-semibold text-slate-900">Demo patient account</h2>
+                            <p className="mt-2">
+                                Email: <code className="font-medium">{demoPatient.email}</code>
+                            </p>
+                            <p className="mt-1">
+                                Password: <code className="font-medium">{demoPatient.password}</code>
+                            </p>
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    form.setData({
+                                        ...form.data,
+                                        email: demoPatient.email,
+                                        password: demoPatient.password,
+                                    })
+                                }
+                                className="mt-3 rounded-md border border-sky-300 bg-white px-3 py-1.5 text-xs font-medium text-sky-800 hover:bg-sky-100"
+                            >
+                                Fill demo login
+                            </button>
+                        </div>
+                    )}
 
                     <form onSubmit={handleSubmit} className="mt-6 space-y-4">
                         <div>

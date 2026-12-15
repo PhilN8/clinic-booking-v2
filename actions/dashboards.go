@@ -111,9 +111,9 @@ func listAppointments(ctx context.Context, column string, id int64) ([]models.Ap
 	return appts, nil
 }
 
-func PatientsForAppointments(ctx context.Context, appts []models.Appointment) ([]models.Patient, error) {
+func PatientsForAppointments(ctx context.Context, appts []models.Appointment) ([]models.PatientContact, error) {
 	seen := make(map[int64]bool)
-	patients := make([]models.Patient, 0)
+	patients := make([]models.PatientContact, 0)
 	for _, appt := range appts {
 		if seen[appt.PatientID] {
 			continue
@@ -124,7 +124,9 @@ func PatientsForAppointments(ctx context.Context, appts []models.Appointment) ([
 		if err != nil {
 			return nil, err
 		}
-		patients = append(patients, patient)
+		patients = append(patients, models.PatientContact{
+			ID: patient.ID, Name: patient.Name, Email: patient.Email, Phone: patient.Phone,
+		})
 	}
 
 	return patients, nil

@@ -46,13 +46,13 @@ func TestGuestBookingPrivacyAndSevenDayWindow(t *testing.T) {
 
 	// Guest booking 8 days ahead -> 422 BOOKING_WINDOW_EXCEEDED.
 	tooFar := client.PostJSON("/api/appointments", map[string]any{
-		"doctor_id": 1, "patient_name": "Guest Walkin", "appointment_date": "2026-12-30", "start_time": "10:00",
+		"doctor_id": 1, "patient_name": "Guest Walkin", "patient_phone": "0712345678", "appointment_date": "2026-12-30", "start_time": "10:00",
 	}).AssertStatus(http.StatusUnprocessableEntity)
 	assertErrorCode(t, tooFar.Body, "BOOKING_WINDOW_EXCEEDED")
 
 	// Guest booking 7 days ahead -> 201 Created with user_id = NULL patient.
 	okRes := client.PostJSON("/api/appointments", map[string]any{
-		"doctor_id": 1, "patient_name": "Guest Walkin", "appointment_date": "2026-12-29", "start_time": "10:00",
+		"doctor_id": 1, "patient_name": "Guest Walkin", "patient_email": "walkin@example.com", "appointment_date": "2026-12-29", "start_time": "10:00",
 	}).AssertCreated()
 
 	var appt models.Appointment
@@ -71,6 +71,7 @@ func TestGuestBookingPrivacyAndSevenDayWindow(t *testing.T) {
 	client.Post("/appointments", url.Values{
 		"doctor_id":        {"1"},
 		"patient_name":     {"Web Guest"},
+		"patient_phone":    {"0712345678"},
 		"appointment_date": {"2026-12-29"},
 		"start_time":       {"10:30"},
 	}).AssertRedirect("/doctors/1?date=2026-12-29")
@@ -124,7 +125,7 @@ func TestFailedGuestBookingLeavesNoOrphanPatient(t *testing.T) {
 	}
 
 	conflict := client.PostJSON("/api/appointments", map[string]any{
-		"doctor_id": 1, "patient_name": guestName,
+		"doctor_id": 1, "patient_name": guestName, "patient_email": "orphan@example.com",
 		"appointment_date": "2026-12-22", "start_time": "09:00",
 	}).AssertStatus(http.StatusConflict)
 	assertErrorCode(t, conflict.Body, "SLOT_TAKEN")

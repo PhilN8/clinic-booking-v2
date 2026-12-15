@@ -14,6 +14,7 @@ type AppointmentNotification struct {
 	DoctorName          string              `json:"doctor_name"`
 	Appointment         models.Appointment  `json:"appointment"`
 	PreviousAppointment *models.Appointment `json:"previous_appointment,omitempty"`
+	CanManage           bool                `json:"can_manage"`
 }
 
 func (m AppointmentNotification) Build() mail.Message {

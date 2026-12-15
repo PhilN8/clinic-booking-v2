@@ -109,6 +109,8 @@ export default function SchedulePage({
                             {patient ? patient.name : `Patient #${appt.patient_id}`}
                             {appt.rescheduled_from_id ? ` · Rescheduled from #${appt.rescheduled_from_id}` : ''}
                         </p>
+                        {patient?.email && <p className="text-xs text-slate-500">{patient.email}</p>}
+                        {patient?.phone && <p className="text-xs text-slate-500">{patient.phone}</p>}
                         {appt.cancellation_reason && (
                             <p className="mt-1 text-xs text-slate-500">Reason: {appt.cancellation_reason}</p>
                         )}

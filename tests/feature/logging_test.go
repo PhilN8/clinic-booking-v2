@@ -70,7 +70,7 @@ func TestBookingContextIsIncludedOnRequestEvent(t *testing.T) {
 	client.TravelTo(time.Date(2026, 12, 22, 8, 0, 0, 0, nairobiLoc(t)))
 
 	res := client.PostJSON("/api/appointments", map[string]any{
-		"doctor_id": 1, "patient_name": "Logging Guest",
+		"doctor_id": 1, "patient_name": "Logging Guest", "patient_email": "logging@example.com",
 		"appointment_date": "2026-12-22", "start_time": "10:00",
 	}).AssertCreated()
 
@@ -93,7 +93,7 @@ func TestRejectedBookingStillRecordsIntent(t *testing.T) {
 	client := tests.New(t, logs.Option())
 	client.TravelTo(time.Date(2026, 12, 22, 8, 0, 0, 0, nairobiLoc(t)))
 	request := map[string]any{
-		"doctor_id": 1, "patient_name": "Logging Guest",
+		"doctor_id": 1, "patient_name": "Logging Guest", "patient_email": "logging@example.com",
 		"appointment_date": "2026-12-22", "start_time": "10:00",
 	}
 

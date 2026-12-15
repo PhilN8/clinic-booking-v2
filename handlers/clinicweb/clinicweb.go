@@ -10,6 +10,8 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/inertia"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/actions"
@@ -20,6 +22,14 @@ import (
 )
 
 func Index(r *web.Request) *web.Response {
+	loc := services.From(r).ClinicLoc
+
+	return inertia.Render("Clinic/Home", inertia.Props{
+		"clinicTz": loc.String(),
+	})
+}
+
+func Doctors(r *web.Request) *web.Response {
 	doctors, err := actions.ListDoctors(r)
 	if err != nil {
 		return web.Fail(err)
@@ -55,7 +65,7 @@ func ShowDoctor(r *web.Request) *web.Response {
 	}
 
 	maxDays := actions.GuestBookingWindowDays
-	if models.CurrentUser(r) != nil {
+	if user := models.CurrentUser(r); user != nil && user.IsPatient() {
 		maxDays = actions.MemberBookingWindowDays
 	}
 	maxDate := now.AddDate(0, 0, maxDays).Format("2006-01-02")
@@ -85,15 +95,45 @@ func ShowDoctor(r *web.Request) *web.Response {
 }
 
 type bookForm struct {
-	DoctorID        int64  `json:"doctor_id"`
-	PatientID       int64  `json:"patient_id"`
-	PatientName     string `json:"patient_name"`
-	AppointmentDate string `json:"appointment_date"`
-	StartTime       string `json:"start_time"`
+	DoctorID        int64   `json:"doctor_id"`
+	PatientID       int64   `json:"patient_id"`
+	PatientName     string  `json:"patient_name"`
+	PatientEmail    *string `json:"patient_email" transform:"lowercase"`
+	PatientPhone    *string `json:"patient_phone"`
+	AppointmentDate string  `json:"appointment_date"`
+	StartTime       string  `json:"start_time"`
+}
+
+func (f *bookForm) Rules(r *web.Request) (validation.Rules, error) {
+	user := models.CurrentUser(r)
+	guestBooking := user == nil || (!user.IsPatient() && f.PatientID <= 0)
+	if guestBooking {
+		return validation.For(f,
+			rule.Field(&f.DoctorID, rule.Required),
+			rule.Field(&f.PatientName, rule.Required, rule.Max(255)),
+			rule.Field(&f.PatientEmail,
+				rule.When(f.PatientPhone == nil, rule.Required),
+				rule.Email,
+				rule.Max(255),
+			),
+			rule.Field(&f.PatientPhone,
+				rule.When(f.PatientEmail == nil, rule.Required),
+				rule.Max(50),
+			),
+			rule.Field(&f.AppointmentDate, rule.Required),
+			rule.Field(&f.StartTime, rule.Required),
+		), nil
+	}
+
+	return validation.For(f,
+		rule.Field(&f.DoctorID, rule.Required),
+		rule.Field(&f.AppointmentDate, rule.Required),
+		rule.Field(&f.StartTime, rule.Required),
+	), nil
 }
 
 func Book(r *web.Request) *web.Response {
-	form, err := r.Bind[bookForm]()
+	form, err := r.Validate[bookForm]()
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -109,7 +149,7 @@ func Book(r *web.Request) *web.Response {
 
 	user := models.CurrentUser(r)
 	if user == nil {
-		appt, err := actions.BookAppointmentForGuest(r, form.DoctorID, form.PatientName, form.AppointmentDate, form.StartTime)
+		appt, err := actions.BookAppointmentForGuest(r, form.DoctorID, form.PatientName, form.PatientEmail, form.PatientPhone, form.AppointmentDate, form.StartTime)
 		if err != nil {
 			return backWithError(r, err)
 		}
@@ -137,7 +177,7 @@ func Book(r *web.Request) *web.Response {
 	if form.PatientID > 0 {
 		appt, err = actions.BookAppointment(r, form.DoctorID, form.PatientID, form.AppointmentDate, form.StartTime)
 	} else {
-		appt, err = actions.BookAppointmentForGuest(r, form.DoctorID, form.PatientName, form.AppointmentDate, form.StartTime)
+		appt, err = actions.BookAppointmentForGuest(r, form.DoctorID, form.PatientName, form.PatientEmail, form.PatientPhone, form.AppointmentDate, form.StartTime)
 	}
 	if err != nil {
 		return backWithError(r, err)

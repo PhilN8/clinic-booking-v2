@@ -16,6 +16,7 @@ import (
 
 func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/", clinicweb.Index).Name("home")
+	route.Get("/doctors", clinicweb.Doctors)
 	route.Get("/doctors/{id}", clinicweb.ShowDoctor)
 	route.Post("/appointments", clinicweb.Book)
 

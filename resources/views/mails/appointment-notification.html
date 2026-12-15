@@ -19,10 +19,12 @@
 <p>Reason: {{.Appointment.CancellationReason}}</p>
 {{end}}
 
+{{if .CanManage}}
 {{template "mail::button" (dict
 	"Label" "View My Appointments"
 	"URL" (url "/my/appointments")
 )}}
+{{end}}
 {{end}}
 
 {{define "details"}}
