@@ -3,6 +3,7 @@ package apitokens
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"log/slog"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/hash"
@@ -12,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/logging"
 	"app/models"
 )
 
@@ -59,6 +61,7 @@ func Register(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	logging.Add(r, slog.String("account_email", form.Email))
 
 	hashed, err := hash.Make(r, form.Password)
 	if err != nil {
@@ -87,6 +90,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	logging.Add(r, slog.String("account_email", form.Email))
 
 	user, err := auth.Validate[models.User](r, form.Email, form.Password)
 	if err != nil {
@@ -95,6 +99,7 @@ func Store(r *web.Request) *web.Response {
 	if user == nil {
 		return web.Invalid("email", "These credentials do not match our records.")
 	}
+	logging.Add(r, slog.Int64("user_id", user.ID), slog.String("user_role", user.Role))
 
 	token, err := actions.IssueAPIToken(r, user.ID)
 	if err != nil {

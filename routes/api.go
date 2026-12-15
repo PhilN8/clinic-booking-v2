@@ -20,6 +20,7 @@ import (
 	"app/handlers/health"
 	"app/handlers/patientappointments"
 	"app/handlers/patientdashboard"
+	"app/logging"
 )
 
 func API(route *routing.Router, cfg *config.Config) {
@@ -36,7 +37,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		route.Post("/appointments", appointments.Store)
 	})
 
-	route.Middleware(auth.Via(apitokens.User), auth.Authenticate{}).Group(func(route *routing.Router) {
+	route.Middleware(auth.Via(apitokens.User), auth.Authenticate{}, logging.RecordActor{}).Group(func(route *routing.Router) {
 		route.Get("/auth/me", apitokens.Show)
 		route.Post("/auth/logout", apitokens.Destroy)
 

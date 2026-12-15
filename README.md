@@ -48,7 +48,7 @@ A clinic appointment booking system built with **Laravel for Go** (`go.laravel.c
 
 ## Deploying on Render
 
-Create a Render Web Service from this repository and use its Dockerfile. Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY`, and `DATABASE_URL` using your Render PostgreSQL connection details. Render's `PORT` is used automatically, and the container listens on `0.0.0.0`; set the service health check path to `/up` — the liveness route, which never touches the database. Do not point the platform health check at `/api/healthz`, whose readiness probe would fail the instance whenever PostgreSQL is briefly unreachable.
+Create a Render Web Service from this repository and use its Dockerfile. Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY`, and `DATABASE_URL` using your Render PostgreSQL connection details. Request logs are emitted as one JSON event; `APP_ENV` and Render's `RENDER_SERVICE_NAME`, `RENDER_GIT_COMMIT`, and `RENDER_REGION` values are included when available. Render's `PORT` is used automatically, and the container listens on `0.0.0.0`; set the service health check path to `/up` — the liveness route, which never touches the database. Do not point the platform health check at `/api/healthz`, whose readiness probe would fail the instance whenever PostgreSQL is briefly unreachable.
 
 ## CI/CD
 

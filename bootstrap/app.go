@@ -34,6 +34,7 @@ func Options() laravel.Options {
 			m.Global.Append(logging.LogRequests{})
 
 			m.Web.Append(auth.Session[models.User]{})
+			m.Web.Append(logging.RecordActor{})
 
 			m.Web.Append(inertia.Middleware{
 				Share:     share,
