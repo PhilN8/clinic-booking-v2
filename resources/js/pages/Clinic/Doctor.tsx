@@ -79,7 +79,7 @@ export default function DoctorPage({
             <ClinicLayout clinicTz={clinicTz}>
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                     <div>
-                        <Link href="/" className="text-sm font-medium text-slate-600 hover:text-slate-900">
+                        <Link href="/doctors" className="text-sm font-medium text-slate-600 hover:text-slate-900">
                             &larr; All Doctors
                         </Link>
                         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">{doctor.name}</h1>
