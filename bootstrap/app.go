@@ -15,7 +15,7 @@ import (
 	"app/database/schema"
 	"app/database/seeders"
 	"app/jobs"
-	"app/listeners"
+	"app/logging"
 	"app/models"
 	"app/resources"
 	"app/routes"
@@ -31,7 +31,10 @@ func Options() laravel.Options {
 			Health:   "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			m.Global.Append(logging.LogRequests{})
+
 			m.Web.Append(auth.Session[models.User]{})
+			m.Web.Append(logging.RecordActor{})
 
 			m.Web.Append(inertia.Middleware{
 				Share:     share,
@@ -45,10 +48,9 @@ func Options() laravel.Options {
 		Schema:     schema.Dumps,
 		Seeders:    seeders.All,
 
-		Commands:  commands.All,
-		Schedule:  commands.Schedule,
-		Listeners: listeners.All,
-		Jobs:      jobs.All,
+		Commands: commands.All,
+		Schedule: commands.Schedule,
+		Jobs:     jobs.All,
 
 		Services: laravel.BuildServices(services.New),
 	}

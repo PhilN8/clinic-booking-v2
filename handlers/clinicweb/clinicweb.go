@@ -3,6 +3,7 @@ package clinicweb
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -12,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/logging"
 	"app/models"
 	"app/policies"
 	"app/services"
@@ -95,6 +97,15 @@ func Book(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	attrs := []slog.Attr{
+		slog.Int64("doctor_id", form.DoctorID),
+		slog.String("appointment_date", form.AppointmentDate),
+		slog.String("start_time", form.StartTime),
+	}
+	if form.PatientID > 0 {
+		attrs = append(attrs, slog.Int64("patient_id", form.PatientID))
+	}
+	logging.Add(r, attrs...)
 
 	user := models.CurrentUser(r)
 	if user == nil {
@@ -190,11 +201,16 @@ func Cancel(r *web.Request) *web.Response {
 	if err != nil || id <= 0 {
 		return web.Abort(http.StatusNotFound)
 	}
+	logging.Add(r, slog.Int64("appointment_id", id))
 
 	existing, err := actions.GetAppointment(r, id)
 	if err != nil {
 		return failWeb(r, err)
 	}
+	logging.Add(r,
+		slog.Int64("doctor_id", existing.DoctorID),
+		slog.Int64("patient_id", existing.PatientID),
+	)
 	if err := auth.Authorize(r, policies.ManageAppointment(&existing)); err != nil {
 		return web.Fail(err)
 	}
@@ -203,6 +219,7 @@ func Cancel(r *web.Request) *web.Response {
 	var reason *string
 	if form.Reason != "" {
 		reason = &form.Reason
+		logging.Add(r, slog.String("cancellation_reason", form.Reason))
 	}
 
 	if _, err := actions.CancelAppointment(r, id, reason); err != nil {
@@ -223,11 +240,18 @@ func Reschedule(r *web.Request) *web.Response {
 	if err != nil || id <= 0 {
 		return web.Abort(http.StatusNotFound)
 	}
+	logging.Add(r, slog.Int64("appointment_id", id))
 
 	existing, err := actions.GetAppointment(r, id)
 	if err != nil {
 		return failWeb(r, err)
 	}
+	logging.Add(r,
+		slog.Int64("doctor_id", existing.DoctorID),
+		slog.Int64("patient_id", existing.PatientID),
+		slog.String("original_appointment_date", existing.AppointmentDate),
+		slog.String("original_start_time", existing.StartTime),
+	)
 	if err := auth.Authorize(r, policies.ManageAppointment(&existing)); err != nil {
 		return web.Fail(err)
 	}
@@ -236,6 +260,10 @@ func Reschedule(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	logging.Add(r,
+		slog.String("new_appointment_date", form.NewAppointmentDate),
+		slog.String("new_start_time", form.NewStartTime),
+	)
 
 	appt, err := actions.RescheduleAppointment(r, id, form.NewAppointmentDate, form.NewStartTime)
 	if err != nil {

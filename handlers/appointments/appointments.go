@@ -1,6 +1,7 @@
 package appointments
 
 import (
+	"log/slog"
 	"net/http"
 
 	"go.laravel.com/auth"
@@ -9,6 +10,7 @@ import (
 	"app/actions"
 	"app/handlers/apierr"
 	"app/handlers/apitokens"
+	"app/logging"
 	"app/models"
 )
 
@@ -25,6 +27,15 @@ func Store(r *web.Request) *web.Response {
 	if err := apierr.DecodeJSON(r, &req, false); err != nil {
 		return apierr.Fail(err)
 	}
+	attrs := []slog.Attr{
+		slog.Int64("doctor_id", req.DoctorID),
+		slog.String("appointment_date", req.AppointmentDate),
+		slog.String("start_time", req.StartTime),
+	}
+	if req.PatientID > 0 {
+		attrs = append(attrs, slog.Int64("patient_id", req.PatientID))
+	}
+	logging.Add(r, attrs...)
 
 	var user *models.User
 	if r.BearerToken() != "" {
@@ -49,6 +60,7 @@ func Store(r *web.Request) *web.Response {
 		}
 		return web.Created(appt)
 	}
+	logging.Add(r, slog.Int64("user_id", user.ID), slog.String("user_role", user.Role))
 
 	if user.IsPatient() {
 		_, patientID, err := actions.UserLinks(r, user)

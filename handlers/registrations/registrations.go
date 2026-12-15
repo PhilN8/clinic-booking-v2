@@ -1,6 +1,8 @@
 package registrations
 
 import (
+	"log/slog"
+
 	"go.laravel.com/auth"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
@@ -10,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/logging"
 	"app/models"
 )
 
@@ -37,6 +40,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	logging.Add(r, slog.String("account_email", form.Email))
 
 	hashed, err := hash.Make(r, form.Password)
 	if err != nil {

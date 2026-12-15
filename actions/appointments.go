@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 
+	"app/logging"
 	"app/models"
 	"app/services"
 )
@@ -136,6 +138,20 @@ func BookAppointment(ctx context.Context, doctorID, patientID int64, dateStr, st
 }
 
 func BookAppointmentWithWindow(ctx context.Context, doctorID, patientID int64, dateStr, startTimeStr string, maxDays int) (models.Appointment, error) {
+	return bookAppointmentWithWindow(ctx, doctorID, patientID, dateStr, startTimeStr, maxDays, true)
+}
+
+func bookAppointmentWithWindow(ctx context.Context, doctorID, patientID int64, dateStr, startTimeStr string, maxDays int, recordPatient bool) (models.Appointment, error) {
+	attrs := []slog.Attr{
+		slog.Int64("doctor_id", doctorID),
+		slog.String("appointment_date", dateStr),
+		slog.String("start_time", startTimeStr),
+	}
+	if recordPatient {
+		attrs = append(attrs, slog.Int64("patient_id", patientID))
+	}
+	logging.Add(ctx, attrs...)
+
 	if doctorID <= 0 {
 		return models.Appointment{}, ErrInvalidRequest("doctor_id must be a positive integer")
 	}
@@ -201,6 +217,8 @@ func BookAppointmentWithWindow(ctx context.Context, doctorID, patientID int64, d
 		return models.Appointment{}, fmt.Errorf("insert appointment: %w", err)
 	}
 
+	logging.Add(ctx, slog.Int64("appointment_id", appt.ID))
+
 	if err := NotifyAppointmentChange(ctx, appt, AppointmentBooked, nil); err != nil {
 		return models.Appointment{}, fmt.Errorf("notify booking: %w", err)
 	}
@@ -209,6 +227,12 @@ func BookAppointmentWithWindow(ctx context.Context, doctorID, patientID int64, d
 }
 
 func BookAppointmentForGuest(ctx context.Context, doctorID int64, patientName, dateStr, startTimeStr string) (models.Appointment, error) {
+	logging.Add(ctx,
+		slog.Int64("doctor_id", doctorID),
+		slog.String("appointment_date", dateStr),
+		slog.String("start_time", startTimeStr),
+	)
+
 	name := strings.TrimSpace(patientName)
 	if name == "" {
 		return models.Appointment{}, ErrInvalidRequest("patient_name is required for guest booking")
@@ -256,18 +280,25 @@ func BookAppointmentForGuest(ctx context.Context, doctorID int64, patientName, d
 		return models.Appointment{}, fmt.Errorf("create guest patient: %w", err)
 	}
 
-	appt, err := BookAppointmentWithWindow(ctx, doctorID, patient.ID, dateStr, startTimeStr, GuestBookingWindowDays)
+	appt, err := bookAppointmentWithWindow(ctx, doctorID, patient.ID, dateStr, startTimeStr, GuestBookingWindowDays, false)
 	if err != nil {
 		if _, cleanupErr := db.Exec(ctx, "DELETE FROM patients WHERE id = ?", patient.ID); cleanupErr != nil {
 			return models.Appointment{}, fmt.Errorf("remove unused guest patient: %w", cleanupErr)
 		}
 		return models.Appointment{}, err
 	}
+	logging.Add(ctx, slog.Int64("patient_id", patient.ID), slog.Int64("appointment_id", appt.ID))
 
 	return appt, nil
 }
 
 func CancelAppointment(ctx context.Context, id int64, reason *string) (models.Appointment, error) {
+	attrs := []slog.Attr{slog.Int64("appointment_id", id)}
+	if reason != nil {
+		attrs = append(attrs, slog.String("cancellation_reason", *reason))
+	}
+	logging.Add(ctx, attrs...)
+
 	if id <= 0 {
 		return models.Appointment{}, ErrInvalidRequest("appointment id must be a positive integer")
 	}
@@ -317,6 +348,12 @@ func CancelAppointment(ctx context.Context, id int64, reason *string) (models.Ap
 }
 
 func RescheduleAppointment(ctx context.Context, id int64, newDateStr, newStartTimeStr string) (models.Appointment, error) {
+	logging.Add(ctx,
+		slog.Int64("appointment_id", id),
+		slog.String("new_appointment_date", newDateStr),
+		slog.String("new_start_time", newStartTimeStr),
+	)
+
 	if id <= 0 {
 		return models.Appointment{}, ErrInvalidRequest("appointment id must be a positive integer")
 	}
@@ -342,6 +379,12 @@ func RescheduleAppointment(ctx context.Context, id int64, newDateStr, newStartTi
 	if err != nil {
 		return models.Appointment{}, fmt.Errorf("get appointment %d: %w", id, err)
 	}
+	logging.Add(ctx,
+		slog.Int64("doctor_id", existing.DoctorID),
+		slog.Int64("patient_id", existing.PatientID),
+		slog.String("original_appointment_date", existing.AppointmentDate),
+		slog.String("original_start_time", existing.StartTime),
+	)
 	if existing.Status == models.StatusCancelled {
 		return models.Appointment{}, NewAPIError(http.StatusConflict, CodeAppointmentAlreadyCancelled, fmt.Sprintf("appointment %d is already cancelled", id), map[string]any{"appointment_id": id})
 	}
@@ -426,6 +469,7 @@ func RescheduleAppointment(ctx context.Context, id int64, newDateStr, newStartTi
 	if err != nil {
 		return models.Appointment{}, err
 	}
+	logging.Add(ctx, slog.Int64("resulting_appointment_id", replacement.ID))
 
 	if err := NotifyAppointmentChange(ctx, replacement, AppointmentRescheduled, &existing); err != nil {
 		return models.Appointment{}, fmt.Errorf("notify reschedule: %w", err)

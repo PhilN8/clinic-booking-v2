@@ -6,11 +6,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"log/slog"
 	"net/http"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/logging"
 	"app/models"
 )
 
@@ -44,6 +46,11 @@ func RegisterPatientUser(ctx context.Context, name, email, hashedPassword string
 	if err != nil {
 		return models.User{}, models.Patient{}, err
 	}
+	logging.Add(ctx,
+		slog.Int64("user_id", user.ID),
+		slog.String("user_role", user.Role),
+		slog.Int64("patient_id", patient.ID),
+	)
 
 	return user, patient, nil
 }

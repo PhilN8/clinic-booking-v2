@@ -1,12 +1,15 @@
 package sessions
 
 import (
+	"log/slog"
+
 	"go.laravel.com/auth"
 	"go.laravel.com/inertia"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/logging"
 	"app/models"
 )
 
@@ -32,12 +35,16 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	logging.Add(r, slog.String("account_email", form.Email))
 
 	if err := auth.Attempt(r, form.Email, form.Password, form.Remember); err != nil {
 		return web.Fail(err)
 	}
 
 	user := models.CurrentUser(r)
+	if user != nil {
+		logging.Add(r, slog.Int64("user_id", user.ID), slog.String("user_role", user.Role))
+	}
 	fallback := "/"
 	if user != nil {
 		switch user.Role {

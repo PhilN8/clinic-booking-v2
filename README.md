@@ -24,7 +24,8 @@ A clinic appointment booking system built with **Laravel for Go** (`go.laravel.c
 
 ## API & OpenAPI
 - JSON API endpoints live under `/api/...` (`/api/doctors`, `/api/doctors/{id}`, `/api/doctors/{id}/availability`, `/api/appointments`, `/api/appointments/{id}/cancel`, `/api/appointments/{id}/reschedule`, `/api/patients/{id}/appointments`, `/api/healthz`).
-- Laravel's built-in health route `/up` is also enabled.
+- Laravel's built-in health route is enabled at `GET /up` and is the **liveness** check: the framework answers it before any middleware runs, so it needs no session, touches no database, and returns 200 for as long as the process is up.
+- `GET /api/healthz` is the **readiness** check: it runs `SELECT 1` against PostgreSQL and returns 503 when the database is unavailable.
 - OpenAPI 3.1 specification is embedded and served at `/openapi.json`, with a browsable reference at `/docs`.
 
 ## Running Locally
@@ -47,7 +48,7 @@ A clinic appointment booking system built with **Laravel for Go** (`go.laravel.c
 
 ## Deploying on Render
 
-Create a Render Web Service from this repository and use its Dockerfile. Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY`, and `DATABASE_URL` using your Render PostgreSQL connection details. Render's `PORT` is used automatically, and the container listens on `0.0.0.0`; set the service health check path to `/up`.
+Create a Render Web Service from this repository and use its Dockerfile. Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY`, and `DATABASE_URL` using your Render PostgreSQL connection details. Request logs are emitted as one JSON event; `APP_ENV` and Render's `RENDER_SERVICE_NAME`, `RENDER_GIT_COMMIT`, and `RENDER_REGION` values are included when available. Render's `PORT` is used automatically, and the container listens on `0.0.0.0`; set the service health check path to `/up` — the liveness route, which never touches the database. Do not point the platform health check at `/api/healthz`, whose readiness probe would fail the instance whenever PostgreSQL is briefly unreachable.
 
 ## CI/CD
 

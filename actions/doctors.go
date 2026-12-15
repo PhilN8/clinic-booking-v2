@@ -3,12 +3,14 @@ package actions
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/logging"
 	"app/models"
 )
 
@@ -38,12 +40,23 @@ func ValidateWorkingHours(start, end string) error {
 }
 
 func UpdateWorkingHours(ctx context.Context, doctorID int64, start, end string) (models.Doctor, error) {
+	logging.Add(ctx,
+		slog.Int64("doctor_id", doctorID),
+		slog.String("start_working_hour", start),
+		slog.String("end_working_hour", end),
+	)
+
 	if err := ValidateWorkingHours(start, end); err != nil {
 		return models.Doctor{}, err
 	}
-	if _, err := GetDoctor(ctx, doctorID); err != nil {
+	existing, err := GetDoctor(ctx, doctorID)
+	if err != nil {
 		return models.Doctor{}, err
 	}
+	logging.Add(ctx,
+		slog.String("previous_start_working_hour", existing.StartWorkingHour),
+		slog.String("previous_end_working_hour", existing.EndWorkingHour),
+	)
 
 	doctor, err := db.SelectOne[models.Doctor](ctx,
 		"UPDATE doctors SET start_working_hour = ?, end_working_hour = ? WHERE id = ? RETURNING "+doctorColumns,
@@ -57,6 +70,11 @@ func UpdateWorkingHours(ctx context.Context, doctorID int64, start, end string) 
 }
 
 func CreateDoctor(ctx context.Context, name, email, start, end string, createUser bool, hashedPassword string) (models.Doctor, error) {
+	logging.Add(ctx,
+		slog.String("start_working_hour", start),
+		slog.String("end_working_hour", end),
+	)
+
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return models.Doctor{}, ErrInvalidRequest("name is required")
@@ -117,10 +135,22 @@ func insertDoctor(ctx context.Context, name string, userID *int64, start, end st
 		return models.Doctor{}, fmt.Errorf("create doctor: %w", err)
 	}
 
+	logging.Add(ctx,
+		slog.Int64("doctor_id", doctor.ID),
+		slog.String("start_working_hour", doctor.StartWorkingHour),
+		slog.String("end_working_hour", doctor.EndWorkingHour),
+	)
+
 	return doctor, nil
 }
 
 func UpdateDoctor(ctx context.Context, doctorID int64, name, start, end string) (models.Doctor, error) {
+	logging.Add(ctx,
+		slog.Int64("doctor_id", doctorID),
+		slog.String("start_working_hour", start),
+		slog.String("end_working_hour", end),
+	)
+
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return models.Doctor{}, ErrInvalidRequest("name is required")
@@ -131,9 +161,14 @@ func UpdateDoctor(ctx context.Context, doctorID int64, name, start, end string) 
 	if err := ValidateWorkingHours(start, end); err != nil {
 		return models.Doctor{}, err
 	}
-	if _, err := GetDoctor(ctx, doctorID); err != nil {
+	existing, err := GetDoctor(ctx, doctorID)
+	if err != nil {
 		return models.Doctor{}, err
 	}
+	logging.Add(ctx,
+		slog.String("previous_start_working_hour", existing.StartWorkingHour),
+		slog.String("previous_end_working_hour", existing.EndWorkingHour),
+	)
 
 	doctor, err := db.SelectOne[models.Doctor](ctx,
 		"UPDATE doctors SET name = ?, start_working_hour = ?, end_working_hour = ? WHERE id = ? RETURNING "+doctorColumns,
