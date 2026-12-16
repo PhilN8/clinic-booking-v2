@@ -13,14 +13,6 @@ vi.mock('@inertiajs/react', () => ({
     Link: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
     router: { replace },
     usePage: () => ({ url: '/doctors/1', props: { auth: { user: null } } }),
-    useForm: () => ({
-        data: {},
-        errors: {},
-        processing: false,
-        setData: vi.fn(),
-        transform: vi.fn(),
-        post: vi.fn(),
-    }),
 }));
 
 const doctor: Doctor = {

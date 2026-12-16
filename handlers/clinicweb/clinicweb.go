@@ -144,6 +144,7 @@ func (f *bookForm) Rules(r *web.Request) (validation.Rules, error) {
 }
 
 func Book(r *web.Request) *web.Response {
+	wantsJSON := r.WantsJSON()
 	form, err := r.Validate[bookForm]()
 	if err != nil {
 		return web.Fail(err)
@@ -162,7 +163,10 @@ func Book(r *web.Request) *web.Response {
 	if user == nil {
 		appt, err := actions.BookAppointmentForGuest(r, form.DoctorID, form.PatientName, form.PatientEmail, form.PatientPhone, form.AppointmentDate, form.StartTime)
 		if err != nil {
-			return backWithError(r, err)
+			return bookError(r, err, wantsJSON)
+		}
+		if wantsJSON {
+			return web.Created(appt)
 		}
 		inertia.Flash(r, "success", fmt.Sprintf("Booked %s–%s on %s for %s.", appt.StartTime, appt.EndTime, appt.AppointmentDate, form.PatientName))
 		return web.Redirect(fmt.Sprintf("/doctors/%d?date=%s", appt.DoctorID, appt.AppointmentDate))
@@ -171,6 +175,9 @@ func Book(r *web.Request) *web.Response {
 	if user.IsPatient() {
 		_, patientID, err := actions.UserLinks(r, user)
 		if err != nil {
+			if wantsJSON {
+				return apierr.Fail(err)
+			}
 			return web.Fail(err)
 		}
 		if patientID == nil {
@@ -178,7 +185,10 @@ func Book(r *web.Request) *web.Response {
 		}
 		appt, err := actions.BookAppointment(r, form.DoctorID, *patientID, form.AppointmentDate, form.StartTime)
 		if err != nil {
-			return backWithError(r, err)
+			return bookError(r, err, wantsJSON)
+		}
+		if wantsJSON {
+			return web.Created(appt)
 		}
 		inertia.Flash(r, "success", fmt.Sprintf("Booked %s–%s on %s.", appt.StartTime, appt.EndTime, appt.AppointmentDate))
 		return web.Redirect("/my/appointments")
@@ -188,10 +198,13 @@ func Book(r *web.Request) *web.Response {
 	if form.PatientID > 0 {
 		appt, err = actions.BookAppointment(r, form.DoctorID, form.PatientID, form.AppointmentDate, form.StartTime)
 	} else {
-		appt, err = actions.BookAppointmentForGuest(r, form.DoctorID, form.PatientName, form.PatientEmail, form.PatientPhone, form.AppointmentDate, form.StartTime)
+		appt, err = actions.BookAppointmentForGuestWithWindow(r, form.DoctorID, form.PatientName, form.PatientEmail, form.PatientPhone, form.AppointmentDate, form.StartTime, actions.MemberBookingWindowDays)
 	}
 	if err != nil {
-		return backWithError(r, err)
+		return bookError(r, err, wantsJSON)
+	}
+	if wantsJSON {
+		return web.Created(appt)
 	}
 
 	inertia.Flash(r, "success", fmt.Sprintf("Booked %s–%s on %s.", appt.StartTime, appt.EndTime, appt.AppointmentDate))
@@ -340,4 +353,11 @@ func backWithError(r *web.Request, err error) *web.Response {
 		return web.Back()
 	}
 	return web.Fail(err)
+}
+
+func bookError(r *web.Request, err error, wantsJSON bool) *web.Response {
+	if wantsJSON {
+		return apierr.Fail(err)
+	}
+	return backWithError(r, err)
 }

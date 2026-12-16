@@ -228,6 +228,10 @@ func bookAppointmentWithWindow(ctx context.Context, doctorID, patientID int64, d
 }
 
 func BookAppointmentForGuest(ctx context.Context, doctorID int64, patientName string, patientEmail, patientPhone *string, dateStr, startTimeStr string) (models.Appointment, error) {
+	return BookAppointmentForGuestWithWindow(ctx, doctorID, patientName, patientEmail, patientPhone, dateStr, startTimeStr, GuestBookingWindowDays)
+}
+
+func BookAppointmentForGuestWithWindow(ctx context.Context, doctorID int64, patientName string, patientEmail, patientPhone *string, dateStr, startTimeStr string, maxDays int) (models.Appointment, error) {
 	logging.Add(ctx,
 		slog.Int64("doctor_id", doctorID),
 		slog.String("appointment_date", dateStr),
@@ -266,7 +270,7 @@ func BookAppointmentForGuest(ctx context.Context, doctorID int64, patientName st
 	if err := ValidateSlot(parsedDate, startMins, shiftStart, shiftEnd, now, loc); err != nil {
 		return models.Appointment{}, err
 	}
-	if err := ValidateBookingWindow(parsedDate, now, GuestBookingWindowDays); err != nil {
+	if err := ValidateBookingWindow(parsedDate, now, maxDays); err != nil {
 		return models.Appointment{}, err
 	}
 
@@ -280,7 +284,7 @@ func BookAppointmentForGuest(ctx context.Context, doctorID int64, patientName st
 		return models.Appointment{}, fmt.Errorf("create guest patient: %w", err)
 	}
 
-	appt, err := bookAppointmentWithWindow(ctx, doctorID, patient.ID, dateStr, startTimeStr, GuestBookingWindowDays, false)
+	appt, err := bookAppointmentWithWindow(ctx, doctorID, patient.ID, dateStr, startTimeStr, maxDays, false)
 	if err != nil {
 		if _, cleanupErr := db.Exec(ctx, "DELETE FROM patients WHERE id = ?", patient.ID); cleanupErr != nil {
 			return models.Appointment{}, fmt.Errorf("remove unused guest patient: %w", cleanupErr)
