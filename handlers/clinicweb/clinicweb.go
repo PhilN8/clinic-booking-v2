@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/handlers/apierr"
 	"app/logging"
 	"app/models"
 	"app/policies"
@@ -65,22 +66,10 @@ func ShowDoctor(r *web.Request) *web.Response {
 	}
 
 	maxDays := actions.GuestBookingWindowDays
-	if user := models.CurrentUser(r); user != nil && user.IsPatient() {
+	if models.CurrentUser(r) != nil {
 		maxDays = actions.MemberBookingWindowDays
 	}
 	maxDate := now.AddDate(0, 0, maxDays).Format("2006-01-02")
-
-	slots, slotErr := actions.GetDoctorAvailabilityWithWindow(r, id, selectedDate, maxDays)
-	var dateError string
-	if slotErr != nil {
-		var apiErr *actions.APIError
-		if errors.As(slotErr, &apiErr) {
-			dateError = apiErr.Message
-		} else {
-			return web.Fail(slotErr)
-		}
-		slots = []actions.Slot{}
-	}
 
 	return inertia.Render("Clinic/Doctor", inertia.Props{
 		"doctor":         doctor,
@@ -88,9 +77,31 @@ func ShowDoctor(r *web.Request) *web.Response {
 		"todayDate":      today,
 		"maxBookingDays": maxDays,
 		"maxBookingDate": maxDate,
-		"slots":          slots,
-		"dateError":      dateError,
 		"clinicTz":       loc.String(),
+	})
+}
+
+func DoctorAvailability(r *web.Request) *web.Response {
+	id, err := apierr.PathInt64(r, "id")
+	if err != nil {
+		return apierr.Fail(err)
+	}
+
+	maxDays := actions.GuestBookingWindowDays
+	if models.CurrentUser(r) != nil {
+		maxDays = actions.MemberBookingWindowDays
+	}
+
+	dateStr := r.URL.Query().Get("date")
+	slots, err := actions.GetDoctorAvailabilityWithWindow(r, id, dateStr, maxDays)
+	if err != nil {
+		return apierr.Fail(err)
+	}
+
+	return web.JSON(map[string]any{
+		"doctor_id": id,
+		"date":      dateStr,
+		"slots":     slots,
 	})
 }
 

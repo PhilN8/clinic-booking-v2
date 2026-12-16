@@ -1,8 +1,10 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { useQuery } from '@tanstack/react-query';
 import { type SubmitEvent, useState } from 'react';
 
-import ClinicLayout from '../../layouts/ClinicLayout';
-import { type AuthUser, type Doctor, type Slot } from '../../types/clinic';
+import ClinicLayout from '@/layouts/ClinicLayout';
+import { api } from '@/lib/api';
+import { type AuthUser, type Doctor, type Slot } from '@/types/clinic';
 
 interface DoctorProps {
     doctor: Doctor;
@@ -10,24 +12,20 @@ interface DoctorProps {
     todayDate: string;
     maxBookingDays: number;
     maxBookingDate: string;
-    slots: Slot[];
-    dateError?: string;
     clinicTz: string;
 }
 
-export default function DoctorPage({
-    doctor,
-    date,
-    todayDate,
-    maxBookingDays,
-    maxBookingDate,
-    slots,
-    dateError,
-    clinicTz,
-}: DoctorProps) {
+interface AvailabilityResponse {
+    doctor_id: number;
+    date: string;
+    slots: Slot[];
+}
+
+export default function DoctorPage({ doctor, date, todayDate, maxBookingDays, maxBookingDate, clinicTz }: DoctorProps) {
     const page = usePage();
     const authUser = (page.props as { auth?: { user?: AuthUser | null } }).auth?.user ?? null;
     const isPatient = authUser !== null && authUser.role === 'patient';
+    const [selectedDate, setSelectedDate] = useState(date);
     const [selectedStart, setSelectedStart] = useState<string>('');
     const [guestName, setGuestName] = useState<string>('');
     const [guestEmail, setGuestEmail] = useState<string>('');
@@ -42,9 +40,30 @@ export default function DoctorPage({
         start_time: '',
     });
 
+    const availabilityQuery = useQuery({
+        queryKey: ['availability', doctor.id, selectedDate],
+        queryFn: ({ signal }) =>
+            api<AvailabilityResponse>(`/doctors/${doctor.id}/availability?date=${encodeURIComponent(selectedDate)}`, {
+                signal,
+            }),
+    });
+    const slots = availabilityQuery.data?.slots ?? [];
+    const availabilityError =
+        availabilityQuery.error instanceof Error && availabilityQuery.error.message
+            ? availabilityQuery.error.message
+            : 'Could not load availability. Please try again.';
+
     const handleDateChange = (nextDate: string) => {
+        if (!nextDate) {
+            return;
+        }
         setSelectedStart('');
-        router.get(`/doctors/${doctor.id}`, { date: nextDate }, { preserveState: false });
+        setSelectedDate(nextDate);
+        router.replace({
+            url: `/doctors/${doctor.id}?date=${encodeURIComponent(nextDate)}`,
+            preserveState: true,
+            preserveScroll: true,
+        });
     };
 
     const handleSelectSlot = (start: string) => {
@@ -54,7 +73,7 @@ export default function DoctorPage({
             patient_name: guestName,
             patient_email: guestEmail,
             patient_phone: guestPhone,
-            appointment_date: date,
+            appointment_date: selectedDate,
             start_time: start,
         });
     };
@@ -67,7 +86,7 @@ export default function DoctorPage({
             patient_name: isPatient ? '' : guestName,
             patient_email: isPatient ? '' : guestEmail,
             patient_phone: isPatient ? '' : guestPhone,
-            appointment_date: date,
+            appointment_date: selectedDate,
             start_time: selectedStart,
         }));
         form.post('/appointments');
@@ -92,11 +111,11 @@ export default function DoctorPage({
                         <span>Appointment Date</span>
                         <input
                             type="date"
-                            value={date}
+                            value={selectedDate}
                             min={todayDate}
                             max={maxBookingDate}
                             onChange={(e) => handleDateChange(e.target.value)}
-                            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-600 focus:outline-none"
+                            className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-600 focus:ring-2 focus:ring-sky-100 focus:outline-none"
                         />
                     </label>
                 </div>
@@ -121,16 +140,39 @@ export default function DoctorPage({
                     </div>
                 )}
 
-                {dateError && (
-                    <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-                        {dateError}
-                    </div>
-                )}
-
                 <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-                    <h2 className="text-base font-semibold text-slate-900">Available Slots for {date}</h2>
+                    <h2 className="text-base font-semibold text-slate-900">Available Slots for {selectedDate}</h2>
 
-                    {slots.length === 0 ? (
+                    {availabilityQuery.isPending ? (
+                        <div className="mt-4">
+                            <p role="status" className="text-sm text-slate-600">
+                                Loading availability…
+                            </p>
+                            <div
+                                className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-6"
+                                aria-hidden="true"
+                            >
+                                {Array.from({ length: 6 }, (_, index) => (
+                                    <div key={index} className="h-11 animate-pulse rounded-lg bg-slate-100" />
+                                ))}
+                            </div>
+                        </div>
+                    ) : availabilityQuery.isError ? (
+                        <div
+                            role="alert"
+                            className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+                        >
+                            <p>{availabilityError}</p>
+                            <button
+                                type="button"
+                                onClick={() => void availabilityQuery.refetch()}
+                                disabled={availabilityQuery.isFetching}
+                                className="mt-3 min-h-11 rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-800 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {availabilityQuery.isFetching ? 'Retrying…' : 'Retry'}
+                            </button>
+                        </div>
+                    ) : slots.length === 0 ? (
                         <p className="mt-4 text-sm text-slate-600">
                             No open slots are available for this date (all slots are booked, outside working hours, or
                             within the 1-hour lead-time window).
@@ -146,7 +188,7 @@ export default function DoctorPage({
                                             key={slot.start}
                                             type="button"
                                             onClick={() => handleSelectSlot(slot.start)}
-                                            className={`rounded-lg border px-3 py-2.5 text-center text-sm font-medium transition ${
+                                            className={`min-h-11 rounded-lg border px-3 py-2.5 text-center text-sm font-medium transition ${
                                                 isSelected
                                                     ? 'border-sky-600 bg-sky-50 text-sky-900 ring-1 ring-sky-600'
                                                     : 'border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50'
@@ -248,7 +290,7 @@ export default function DoctorPage({
                                         <span>
                                             Selected:{' '}
                                             <strong className="text-slate-900">
-                                                {date} at {selectedStart}
+                                                {selectedDate} at {selectedStart}
                                             </strong>{' '}
                                             {isPatient ? (
                                                 <>
@@ -273,7 +315,7 @@ export default function DoctorPage({
                                             (!guestName.trim() || (!guestEmail.trim() && !guestPhone.trim()))) ||
                                         form.processing
                                     }
-                                    className="rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-sky-800 disabled:cursor-not-allowed disabled:opacity-50"
+                                    className="min-h-11 rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-sky-800 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     {form.processing ? 'Booking...' : 'Confirm Booking'}
                                 </button>

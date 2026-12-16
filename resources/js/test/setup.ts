@@ -4,4 +4,5 @@ import { afterEach, vi } from 'vite-plus/test';
 afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
 });
