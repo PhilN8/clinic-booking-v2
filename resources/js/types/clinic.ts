@@ -83,3 +83,20 @@ export interface Appointment {
     created_at: string;
     rescheduled_from_id: number | null;
 }
+
+export interface PaginationMeta {
+    current_page: number;
+    per_page: number;
+    total: number;
+    last_page: number;
+}
+
+export interface AdminAppointmentRow extends Appointment {
+    doctor_name: string;
+    patient_name: string;
+}
+
+export interface PaginatedResponse<T> {
+    data: T[];
+    meta: PaginationMeta;
+}

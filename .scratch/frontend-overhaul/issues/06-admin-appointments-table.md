@@ -4,11 +4,11 @@
 
 **Blocked by:** 05 (Admin shell + overview dashboard)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Appointment list endpoint enforces admin authorization, paginates (page, per_page 10/25/50), searches names, filters status/doctor/date range, returns enriched doctor/patient names, and orders newest-first
-- [ ] Admin appointments page renders the data table with search, filters, pagination controls, and page-size selector
-- [ ] Filter/search/pagination changes issue the expected query parameters and render returned rows
-- [ ] Loading, empty, and error-with-retry states are handled
-- [ ] Go feature tests cover auth, pagination, filters, enrichment, ordering; frontend tests cover table interactions and states
-- [ ] Work is committed on the branch as a focused commit with this ticket updated
+- [x] Appointment list endpoint enforces admin authorization, paginates (page, per_page 10/25/50), searches names, filters status/doctor/date range, returns enriched doctor/patient names, and orders newest-first
+- [x] Admin appointments page renders the data table with search, filters, pagination controls, and page-size selector
+- [x] Filter/search/pagination changes issue the expected query parameters and render returned rows
+- [x] Loading, empty, and error-with-retry states are handled
+- [x] Go feature tests cover auth, pagination, filters, enrichment, ordering; frontend tests cover table interactions and states
+- [x] Work is committed on the branch as a focused commit with this ticket updated

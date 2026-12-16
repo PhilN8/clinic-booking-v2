@@ -33,7 +33,13 @@ func AdminAppointmentsPage(r *web.Request) *web.Response {
 	if err := auth.Authorize(r, policies.RequireAdmin()); err != nil {
 		return web.Fail(err)
 	}
-	return inertia.Render("Admin/Appointments", adminBootProps(r))
+	props := adminBootProps(r)
+	doctors, err := actions.ListDoctors(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	props["doctors"] = doctors
+	return inertia.Render("Admin/Appointments", props)
 }
 
 func AdminDoctorsPage(r *web.Request) *web.Response {

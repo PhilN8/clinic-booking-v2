@@ -38,6 +38,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/admin/doctors", clinicweb.AdminDoctorsPage)
 		route.Get("/admin/users", clinicweb.AdminUsersPage)
 		route.Get("/admin/data/overview", admin.OverviewIndex)
+		route.Get("/admin/data/appointments", admin.AppointmentsList)
 		route.Post("/admin/doctors", clinicweb.AdminDoctorStore)
 		route.Patch("/admin/doctors/{id}", clinicweb.AdminDoctorUpdate)
 		route.Patch("/admin/users/{id}/role", clinicweb.AdminUserRoleUpdate)

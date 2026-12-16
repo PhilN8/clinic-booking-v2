@@ -1,11 +1,38 @@
 package admin
 
 import (
+	"strconv"
+	"strings"
+
 	"go.laravel.com/web"
 
 	"app/actions"
 	"app/handlers/apierr"
 )
+
+func parseOptionalInt64(raw string, name string) (int64, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0, nil
+	}
+	val, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || val <= 0 {
+		return 0, actions.ErrInvalidRequest(name + " must be a positive integer")
+	}
+	return val, nil
+}
+
+func parseOptionalInt(raw string, name string) (int, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0, nil
+	}
+	val, err := strconv.Atoi(raw)
+	if err != nil || val <= 0 {
+		return 0, actions.ErrInvalidRequest(name + " must be a positive integer")
+	}
+	return val, nil
+}
 
 func OverviewIndex(r *web.Request) *web.Response {
 	if denied := authorize(r); denied != nil {
@@ -18,4 +45,39 @@ func OverviewIndex(r *web.Request) *web.Response {
 	}
 
 	return web.JSON(overview)
+}
+
+func AppointmentsList(r *web.Request) *web.Response {
+	if denied := authorize(r); denied != nil {
+		return denied
+	}
+
+	q := r.URL.Query()
+	doctorID, err := parseOptionalInt64(q.Get("doctor_id"), "doctor_id")
+	if err != nil {
+		return apierr.Fail(err)
+	}
+	page, err := parseOptionalInt(q.Get("page"), "page")
+	if err != nil {
+		return apierr.Fail(err)
+	}
+	perPage, err := parseOptionalInt(q.Get("per_page"), "per_page")
+	if err != nil {
+		return apierr.Fail(err)
+	}
+
+	result, err := actions.ListAdminAppointments(r, actions.AdminAppointmentFilter{
+		Query:    q.Get("q"),
+		Status:   q.Get("status"),
+		DoctorID: doctorID,
+		DateFrom: q.Get("date_from"),
+		DateTo:   q.Get("date_to"),
+		Page:     page,
+		PerPage:  perPage,
+	})
+	if err != nil {
+		return apierr.Fail(err)
+	}
+
+	return web.JSON(result)
 }
