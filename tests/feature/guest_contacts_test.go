@@ -116,7 +116,13 @@ func TestGuestContactDetailsAreVisibleOnlyToAssignedStaff(t *testing.T) {
 	client.Post("/login", url.Values{
 		"email": {"admin@clinic.local"}, "password": {"password"},
 	}).AssertRedirect("/admin")
-	client.Get("/admin").AssertOK().AssertSee("private@example.com").AssertSee("0712345678")
+	client.Get("/admin").AssertOK()
+	client.Get("/admin/appointments").AssertOK()
+	adminToken := loginToken(t, client, "admin@clinic.local")
+	client.WithToken(adminToken).GetJSON("/api/admin/appointments").
+		AssertOK().
+		AssertSee("private@example.com").
+		AssertSee("0712345678")
 
 	client.Post("/logout", url.Values{}).AssertRedirect("/")
 	client.Get("/").AssertOK().AssertDontSee("private@example.com").AssertDontSee("0712345678")

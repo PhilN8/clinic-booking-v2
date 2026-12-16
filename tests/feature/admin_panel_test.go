@@ -316,13 +316,19 @@ func TestNonAdminsCannotReachAdminWeb(t *testing.T) {
 func TestAdminWebDashboard(t *testing.T) {
 	client := tests.New(t)
 	client.Seed()
+	client.TravelTo(time.Date(2026, 12, 22, 8, 0, 0, 0, nairobiLoc(t)))
 
 	client.Post("/login", url.Values{
 		"email": {"admin@clinic.local"}, "password": {"password"},
 	}).AssertRedirect("/admin")
 
 	client.Get("/admin").AssertOK().
-		AssertInertia("Admin/Dashboard").
-		AssertProp("doctors.0.id", 1).
-		AssertProp("auth.user.role", "admin")
+		AssertInertia("Admin/Overview").
+		AssertProp("auth.user.role", "admin").
+		AssertProp("todayDate", "2026-12-22").
+		AssertProp("maxBookingDays", 30).
+		AssertProp("clinicTz", "Africa/Nairobi")
+	client.Get("/admin/appointments").AssertOK().AssertInertia("Admin/Appointments")
+	client.Get("/admin/doctors").AssertOK().AssertInertia("Admin/Doctors")
+	client.Get("/admin/users").AssertOK().AssertInertia("Admin/Users")
 }

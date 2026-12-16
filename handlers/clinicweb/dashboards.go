@@ -166,41 +166,6 @@ func BookFollowUp(r *web.Request) *web.Response {
 	return web.Redirect("/doctor/schedule")
 }
 
-func AdminDashboard(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, policies.RequireAdmin()); err != nil {
-		return web.Fail(err)
-	}
-
-	doctors, err := actions.ListDoctors(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	users, err := actions.ListUsers(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	appts, err := actions.ListAllAppointments(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	patients, err := actions.ListPatients(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	loc := services.From(r).ClinicLoc
-	now := date.Now(r).In(loc)
-
-	return inertia.Render("Admin/Dashboard", inertia.Props{
-		"doctors":      doctors,
-		"users":        users,
-		"appointments": appts,
-		"patients":     patients,
-		"todayDate":    now.Format("2006-01-02"),
-		"clinicTz":     loc.String(),
-	})
-}
-
 type adminDoctorForm struct {
 	Name             string `json:"name"`
 	Email            string `json:"email"`

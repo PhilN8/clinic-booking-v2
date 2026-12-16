@@ -4,11 +4,11 @@
 
 **Blocked by:** 03 (Live doctor availability via TanStack Query)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Admin overview JSON endpoint returns metrics, 14-day booking trend, and today's schedule with readable names, enforcing admin authorization
-- [ ] Admin pages live at separate routes with a shared sidebar layout on desktop and collapsible navigation on mobile
-- [ ] Overview shows metric cards, a hand-rolled 14-day booking trend with no chart dependency, today's schedule, and quick-action entry points
-- [ ] Loading, empty, and error-with-retry states are present for overview queries
-- [ ] Go feature tests cover overview data and authorization; frontend tests cover overview rendering and states
-- [ ] Work is committed on the branch as a focused commit with this ticket updated
+- [x] Admin overview JSON endpoint returns metrics, 14-day booking trend, and today's schedule with readable names, enforcing admin authorization
+- [x] Admin pages live at separate routes with a shared sidebar layout on desktop and collapsible navigation on mobile
+- [x] Overview shows metric cards, a hand-rolled 14-day booking trend with no chart dependency, today's schedule, and quick-action entry points
+- [x] Loading, empty, and error-with-retry states are present for overview queries
+- [x] Go feature tests cover overview data and authorization; frontend tests cover overview rendering and states
+- [x] Work is committed on the branch as a focused commit with this ticket updated
