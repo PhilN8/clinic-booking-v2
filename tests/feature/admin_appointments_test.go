@@ -7,6 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/db"
+
+	"app/models"
 	"app/tests"
 )
 
@@ -163,4 +166,73 @@ func TestAdminAppointmentsListPaginationFiltersAndOrdering(t *testing.T) {
 	if ranged.Meta.Total != 3 {
 		t.Fatalf("expected 3 doctor 1 appointments in date range, got %d", ranged.Meta.Total)
 	}
+}
+
+func TestAdminAppointmentsMutations(t *testing.T) {
+	client := tests.New(t)
+	client.Seed()
+	client.TravelTo(time.Date(2026, 12, 22, 8, 0, 0, 0, nairobiLoc(t)))
+
+	// Unauthenticated requests are denied.
+	client.PostJSON("/admin/data/appointments", map[string]any{
+		"doctor_id": 1, "patient_id": 1, "appointment_date": "2026-12-23", "start_time": "09:00",
+	}).AssertStatus(http.StatusUnauthorized)
+	client.PatchJSON("/admin/data/appointments/1/reschedule", map[string]any{
+		"new_appointment_date": "2026-12-24", "new_start_time": "10:00",
+	}).AssertStatus(http.StatusUnauthorized)
+	client.PatchJSON("/admin/data/appointments/1/cancel", map[string]any{}).AssertStatus(http.StatusUnauthorized)
+
+	// Old Inertia booking route is removed.
+	client.Post("/login", url.Values{
+		"email": {"admin@clinic.local"}, "password": {"password"},
+	}).AssertRedirect("/admin")
+	client.Post("/admin/appointments", url.Values{
+		"doctor_id": {"1"}, "patient_id": {"1"}, "appointment_date": {"2026-12-23"}, "start_time": {"09:00"},
+	}).AssertStatus(http.StatusMethodNotAllowed)
+
+	// Admin can book within the 30-day window.
+	bookedBody := client.PostJSON("/admin/data/appointments", map[string]any{
+		"doctor_id": 1, "patient_id": 1,
+		"appointment_date": "2027-01-10", "start_time": "09:00",
+	}).AssertCreated().Body
+	var booked models.Appointment
+	if err := json.Unmarshal([]byte(bookedBody), &booked); err != nil {
+		t.Fatalf("unmarshal booked: %v (body=%s)", err, bookedBody)
+	}
+	client.AssertDatabaseHas("appointments", db.Values{
+		"id": booked.ID, "doctor_id": 1, "patient_id": 1, "status": "booked",
+	})
+
+	// Booking the same slot again returns conflict.
+	conflict := client.PostJSON("/admin/data/appointments", map[string]any{
+		"doctor_id": 1, "patient_id": 2,
+		"appointment_date": "2027-01-10", "start_time": "09:00",
+	}).AssertStatus(http.StatusConflict)
+	assertErrorCode(t, conflict.Body, "SLOT_TAKEN")
+
+	// Reschedule to another open slot within 30 days.
+	reschedBody := client.PatchJSON("/admin/data/appointments/"+intStr(booked.ID)+"/reschedule", map[string]any{
+		"new_appointment_date": "2027-01-11", "new_start_time": "10:00",
+	}).AssertOK().Body
+	var replacement models.Appointment
+	if err := json.Unmarshal([]byte(reschedBody), &replacement); err != nil {
+		t.Fatalf("unmarshal reschedule: %v (body=%s)", err, reschedBody)
+	}
+	if replacement.ID == booked.ID || replacement.StartTime != "10:00" {
+		t.Fatalf("unexpected rescheduled appointment: %+v", replacement)
+	}
+	client.AssertDatabaseHas("appointments", db.Values{
+		"id": booked.ID, "status": "cancelled",
+	})
+	client.AssertDatabaseHas("appointments", db.Values{
+		"id": replacement.ID, "status": "booked",
+	})
+
+	// Cancel with an optional reason.
+	client.PatchJSON("/admin/data/appointments/"+intStr(replacement.ID)+"/cancel", map[string]any{
+		"reason": "Doctor unavailable",
+	}).AssertOK()
+	client.AssertDatabaseHas("appointments", db.Values{
+		"id": replacement.ID, "status": "cancelled", "cancellation_reason": "Doctor unavailable",
+	})
 }

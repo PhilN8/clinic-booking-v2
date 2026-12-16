@@ -38,7 +38,12 @@ func AdminAppointmentsPage(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	patients, err := actions.ListPatients(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	props["doctors"] = doctors
+	props["patients"] = patients
 	return inertia.Render("Admin/Appointments", props)
 }
 

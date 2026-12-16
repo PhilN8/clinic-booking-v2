@@ -39,10 +39,12 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/admin/users", clinicweb.AdminUsersPage)
 		route.Get("/admin/data/overview", admin.OverviewIndex)
 		route.Get("/admin/data/appointments", admin.AppointmentsList)
+		route.Post("/admin/data/appointments", admin.AppointmentsBook)
+		route.Patch("/admin/data/appointments/{id}/reschedule", admin.AppointmentsReschedule)
+		route.Patch("/admin/data/appointments/{id}/cancel", admin.AppointmentsCancel)
 		route.Post("/admin/doctors", clinicweb.AdminDoctorStore)
 		route.Patch("/admin/doctors/{id}", clinicweb.AdminDoctorUpdate)
 		route.Patch("/admin/users/{id}/role", clinicweb.AdminUserRoleUpdate)
-		route.Post("/admin/appointments", clinicweb.AdminBookAppointment)
 	})
 
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {

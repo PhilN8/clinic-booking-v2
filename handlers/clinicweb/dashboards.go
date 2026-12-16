@@ -242,28 +242,3 @@ func AdminUserRoleUpdate(r *web.Request) *web.Response {
 	inertia.Flash(r, "success", "User role updated.")
 	return web.Back()
 }
-
-type adminBookingForm struct {
-	DoctorID        int64  `json:"doctor_id"`
-	PatientID       int64  `json:"patient_id"`
-	AppointmentDate string `json:"appointment_date"`
-	StartTime       string `json:"start_time"`
-}
-
-func AdminBookAppointment(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, policies.RequireAdmin()); err != nil {
-		return web.Fail(err)
-	}
-
-	form, err := r.Bind[adminBookingForm]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	appt, err := actions.BookAppointment(r, form.DoctorID, form.PatientID, form.AppointmentDate, form.StartTime)
-	if err != nil {
-		return backWithError(r, err)
-	}
-
-	inertia.Flash(r, "success", "Appointment booked for "+appt.AppointmentDate+" at "+appt.StartTime+".")
-	return web.Back()
-}

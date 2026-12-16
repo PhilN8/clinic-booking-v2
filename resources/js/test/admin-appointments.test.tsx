@@ -4,8 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
+import { ToastProvider } from '@/components/ui/Toast';
 import AdminAppointments from '@/pages/Admin/Appointments';
-import { type AdminAppointmentRow, type Doctor, type PaginatedResponse } from '@/types/clinic';
+import { type AdminAppointmentRow, type Doctor, type PaginatedResponse, type Patient } from '@/types/clinic';
 
 const { routerPost } = vi.hoisted(() => ({
     routerPost: vi.fn(),
@@ -40,6 +41,15 @@ const sampleDoctors: Doctor[] = [
     { id: 1, name: 'Dr. Amina Okafor', start_working_hour: '08:00', end_working_hour: '17:00' },
     { id: 2, name: 'Dr. David Kamau', start_working_hour: '09:00', end_working_hour: '18:00' },
 ];
+
+const samplePatients: Patient[] = [
+    { id: 1, name: 'Alice Muthoni' },
+    { id: 2, name: 'Brian Otieno' },
+];
+
+function requestUrl(input: RequestInfo | URL): string {
+    return typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+}
 
 function jsonResponse(body: unknown, status = 200) {
     return new Response(JSON.stringify(body), {
@@ -89,13 +99,16 @@ function renderAppointments() {
     });
     render(
         <QueryClientProvider client={client}>
-            <AdminAppointments
-                todayDate="2026-12-22"
-                maxBookingDate="2027-01-21"
-                maxBookingDays={30}
-                clinicTz="Africa/Nairobi"
-                doctors={sampleDoctors}
-            />
+            <ToastProvider>
+                <AdminAppointments
+                    todayDate="2026-12-22"
+                    maxBookingDate="2027-01-21"
+                    maxBookingDays={30}
+                    clinicTz="Africa/Nairobi"
+                    doctors={sampleDoctors}
+                    patients={samplePatients}
+                />
+            </ToastProvider>
         </QueryClientProvider>,
     );
 }
@@ -225,6 +238,117 @@ describe('admin appointments table', () => {
         await user.click(screen.getByRole('button', { name: 'Retry' }));
         await waitFor(() => {
             expect(screen.getByText('No appointments found')).toBeTruthy();
+        });
+    });
+
+    it('books an appointment through the modal using availability slots and shows a toast', async () => {
+        const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+            const url = requestUrl(input);
+            if (url.startsWith('/admin/data/appointments') && (!init?.method || init.method === 'GET')) {
+                return jsonResponse(makeAppointmentsResponse([makeRow()]));
+            }
+            if (url.startsWith('/doctors/1/availability')) {
+                return jsonResponse({
+                    doctor_id: 1,
+                    date: '2026-12-22',
+                    slots: [{ start: '14:00', end: '14:30' }],
+                });
+            }
+            if (url === '/admin/data/appointments' && init?.method === 'POST') {
+                return jsonResponse(
+                    {
+                        id: 99,
+                        doctor_id: 1,
+                        patient_id: 1,
+                        appointment_date: '2026-12-22',
+                        start_time: '14:00',
+                        end_time: '14:30',
+                        status: 'booked',
+                    },
+                    201,
+                );
+            }
+            return jsonResponse({}, 404);
+        });
+        vi.stubGlobal('fetch', fetchMock);
+
+        const user = userEvent.setup();
+        renderAppointments();
+
+        await waitFor(() => {
+            expect(screen.getByText('Alice Muthoni')).toBeTruthy();
+        });
+
+        await user.click(screen.getByRole('button', { name: 'Book appointment' }));
+        const slotSelect = await screen.findByLabelText('Time slot');
+        await user.selectOptions(slotSelect, '14:00');
+        await user.click(screen.getByRole('button', { name: 'Confirm booking' }));
+
+        await waitFor(() => {
+            expect(screen.getByRole('status').textContent).toContain('Appointment booked for 2026-12-22 at 14:00.');
+        });
+        expect(screen.queryByRole('button', { name: 'Confirm booking' })).toBeNull();
+    });
+
+    it('reschedules and cancels appointments with toast feedback', async () => {
+        const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+            const url = requestUrl(input);
+            if (url.startsWith('/admin/data/appointments') && (!init?.method || init.method === 'GET')) {
+                return jsonResponse(makeAppointmentsResponse([makeRow()]));
+            }
+            if (url.startsWith('/doctors/1/availability')) {
+                return jsonResponse({
+                    doctor_id: 1,
+                    date: '2026-12-31',
+                    slots: [{ start: '15:00', end: '15:30' }],
+                });
+            }
+            if (url === '/admin/data/appointments/1/reschedule' && init?.method === 'PATCH') {
+                return jsonResponse({
+                    id: 2,
+                    doctor_id: 1,
+                    patient_id: 1,
+                    appointment_date: '2026-12-31',
+                    start_time: '15:00',
+                    end_time: '15:30',
+                    status: 'booked',
+                });
+            }
+            if (url === '/admin/data/appointments/1/cancel' && init?.method === 'PATCH') {
+                return jsonResponse(
+                    {
+                        error: { code: 'CONFLICT', message: 'Already cancelled' },
+                    },
+                    409,
+                );
+            }
+            return jsonResponse({}, 404);
+        });
+        vi.stubGlobal('fetch', fetchMock);
+
+        const user = userEvent.setup();
+        renderAppointments();
+
+        await waitFor(() => {
+            expect(screen.getByText('Alice Muthoni')).toBeTruthy();
+        });
+
+        await user.click(screen.getByRole('button', { name: 'Reschedule' }));
+        const slotSelect = await screen.findByLabelText('Time slot');
+        await user.selectOptions(slotSelect, '15:00');
+        await user.click(screen.getByRole('button', { name: 'Confirm reschedule' }));
+
+        await waitFor(() => {
+            expect(screen.getByRole('status').textContent).toContain('Appointment rescheduled to 2026-12-31 at 15:00.');
+        });
+
+        await user.click(screen.getByRole('button', { name: 'Cancel' }));
+        await user.type(screen.getByLabelText('Reason (optional)'), 'Doctor sick');
+        await user.click(screen.getByRole('button', { name: 'Cancel appointment' }));
+
+        await waitFor(() => {
+            const alerts = screen.getAllByRole('alert');
+            expect(alerts.some((el) => el.textContent?.includes('Already cancelled'))).toBe(true);
         });
     });
 });
