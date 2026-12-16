@@ -4,12 +4,12 @@
 
 **Blocked by:** 01 (Clean toolchain baseline)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Doctor directory filters cards instantly by name as the visitor types
-- [ ] Search query syncs to `?q=` using Inertia replace semantics with state and scroll preserved
-- [ ] Empty state explains no matches and offers a one-click clear-search action
-- [ ] `@/` path alias resolves in Vite and TypeScript
-- [ ] Frontend test runner script and CI test step are wired with Testing Library and jsdom
-- [ ] Directory search, URL sync, and empty-state behavior are covered by frontend tests
-- [ ] Work is committed on the branch as a focused commit with this ticket updated
+- [x] Doctor directory filters cards instantly by name as the visitor types
+- [x] Search query syncs to `?q=` using Inertia replace semantics with state and scroll preserved
+- [x] Empty state explains no matches and offers a one-click clear-search action
+- [x] `@/` path alias resolves in Vite and TypeScript
+- [x] Frontend test runner script and CI test step are wired with Testing Library and jsdom
+- [x] Directory search, URL sync, and empty-state behavior are covered by frontend tests
+- [x] Work is committed on the branch as a focused commit with this ticket updated

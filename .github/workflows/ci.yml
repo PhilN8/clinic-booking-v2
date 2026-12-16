@@ -49,6 +49,9 @@ jobs:
                   npm run types:check
                   npm run build
 
+            - name: Run frontend tests
+              run: npm run test
+
             - name: Vet and build Go
               run: |
                   go vet ./...
