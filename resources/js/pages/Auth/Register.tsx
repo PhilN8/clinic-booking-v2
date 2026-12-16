@@ -1,5 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { type FormEvent } from 'react';
+import { type SubmitEvent } from 'react';
 
 import ClinicLayout from '../../layouts/ClinicLayout';
 
@@ -11,7 +11,7 @@ export default function Register() {
         password_confirmation: '',
     });
 
-    const handleSubmit = (e: FormEvent) => {
+    const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
         e.preventDefault();
         form.post('/register');
     };

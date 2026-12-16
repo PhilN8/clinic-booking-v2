@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { type FormEvent, useState } from 'react';
+import { type SubmitEvent, useState } from 'react';
 
 import ClinicLayout from '../../layouts/ClinicLayout';
 import { type AuthUser, type Doctor, type Slot } from '../../types/clinic';
@@ -59,7 +59,7 @@ export default function DoctorPage({
         });
     };
 
-    const handleBook = (e: FormEvent) => {
+    const handleBook = (e: SubmitEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!selectedStart) return;
         form.transform((data) => ({

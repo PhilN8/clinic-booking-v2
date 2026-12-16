@@ -38,9 +38,14 @@ jobs:
                   node-version: '22'
                   cache: npm
 
-            - name: Install frontend dependencies and build
+            - name: Install frontend dependencies
+              run: npm ci
+
+            - name: Check frontend formatting, lint, and types
+              run: npm run check
+
+            - name: Typecheck and build frontend
               run: |
-                  npm ci
                   npm run types:check
                   npm run build
 

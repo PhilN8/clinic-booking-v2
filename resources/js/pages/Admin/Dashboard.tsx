@@ -1,5 +1,5 @@
 import { Head, router } from '@inertiajs/react';
-import { type FormEvent, useState } from 'react';
+import { type SubmitEvent, useState } from 'react';
 
 import ClinicLayout from '../../layouts/ClinicLayout';
 import { type Appointment, type Doctor, type ManagedUser, type Patient, type UserRole } from '../../types/clinic';
@@ -55,7 +55,7 @@ export default function AdminDashboard({
         setEditEnd(doctor.end_working_hour);
     };
 
-    const submitDoctorEdit = (e: FormEvent) => {
+    const submitDoctorEdit = (e: SubmitEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (editingDoctorId === null) return;
         router.patch(`/admin/doctors/${editingDoctorId}`, {
@@ -65,7 +65,7 @@ export default function AdminDashboard({
         });
     };
 
-    const submitDoctorCreate = (e: FormEvent) => {
+    const submitDoctorCreate = (e: SubmitEvent<HTMLFormElement>) => {
         e.preventDefault();
         router.post('/admin/doctors', {
             name: newName,
@@ -76,7 +76,7 @@ export default function AdminDashboard({
         });
     };
 
-    const submitBook = (e: FormEvent) => {
+    const submitBook = (e: SubmitEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!bookDoctorId || !bookPatientId) return;
         router.post('/admin/appointments', {

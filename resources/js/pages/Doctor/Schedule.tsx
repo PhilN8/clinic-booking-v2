@@ -1,5 +1,5 @@
 import { Head, router } from '@inertiajs/react';
-import { type FormEvent, useState } from 'react';
+import { type SubmitEvent, useState } from 'react';
 
 import ClinicLayout from '../../layouts/ClinicLayout';
 import { type Appointment, type Doctor, type Patient } from '../../types/clinic';
@@ -38,7 +38,7 @@ export default function SchedulePage({
 
     const patientById = new Map(patients.map((p) => [p.id, p]));
 
-    const submitWorkingHours = (e: FormEvent) => {
+    const submitWorkingHours = (e: SubmitEvent<HTMLFormElement>) => {
         e.preventDefault();
         router.patch('/doctor/working-hours', {
             start_working_hour: startWorkingHour,
@@ -46,7 +46,7 @@ export default function SchedulePage({
         });
     };
 
-    const submitFollowUp = (e: FormEvent) => {
+    const submitFollowUp = (e: SubmitEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!patientId) return;
         router.post('/doctor/appointments', {
