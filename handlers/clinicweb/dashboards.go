@@ -6,7 +6,6 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
-	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
@@ -164,58 +163,6 @@ func BookFollowUp(r *web.Request) *web.Response {
 
 	inertia.Flash(r, "success", "Follow-up booked for "+appt.AppointmentDate+" at "+appt.StartTime+".")
 	return web.Redirect("/doctor/schedule")
-}
-
-type adminDoctorForm struct {
-	Name             string `json:"name"`
-	Email            string `json:"email"`
-	StartWorkingHour string `json:"start_working_hour"`
-	EndWorkingHour   string `json:"end_working_hour"`
-	CreateUser       bool   `json:"create_user"`
-}
-
-func AdminDoctorStore(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, policies.RequireAdmin()); err != nil {
-		return web.Fail(err)
-	}
-
-	form, err := r.Bind[adminDoctorForm]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	hashed, err := hash.Make(r, "password")
-	if err != nil {
-		return web.Fail(err)
-	}
-	doctor, err := actions.CreateDoctor(r, form.Name, form.Email, form.StartWorkingHour, form.EndWorkingHour, form.CreateUser, hashed)
-	if err != nil {
-		return backWithError(r, err)
-	}
-
-	inertia.Flash(r, "success", "Doctor "+doctor.Name+" created.")
-	return web.Back()
-}
-
-func AdminDoctorUpdate(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, policies.RequireAdmin()); err != nil {
-		return web.Fail(err)
-	}
-
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil || id <= 0 {
-		return web.Abort(http.StatusNotFound)
-	}
-	form, err := r.Bind[adminDoctorForm]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	doctor, err := actions.UpdateDoctor(r, id, form.Name, form.StartWorkingHour, form.EndWorkingHour)
-	if err != nil {
-		return backWithError(r, err)
-	}
-
-	inertia.Flash(r, "success", "Doctor "+doctor.Name+" updated.")
-	return web.Back()
 }
 
 type userRoleForm struct {

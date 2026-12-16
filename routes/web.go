@@ -42,8 +42,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/admin/data/appointments", admin.AppointmentsBook)
 		route.Patch("/admin/data/appointments/{id}/reschedule", admin.AppointmentsReschedule)
 		route.Patch("/admin/data/appointments/{id}/cancel", admin.AppointmentsCancel)
-		route.Post("/admin/doctors", clinicweb.AdminDoctorStore)
-		route.Patch("/admin/doctors/{id}", clinicweb.AdminDoctorUpdate)
+		route.Get("/admin/data/doctors", admin.DoctorsList)
+		route.Post("/admin/data/doctors", admin.DoctorsStore)
+		route.Patch("/admin/data/doctors/{id}", admin.DoctorsUpdate)
 		route.Patch("/admin/users/{id}/role", clinicweb.AdminUserRoleUpdate)
 	})
 

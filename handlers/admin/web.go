@@ -161,3 +161,30 @@ func AppointmentsReschedule(r *web.Request) *web.Response {
 
 	return web.JSON(appt)
 }
+
+func DoctorsList(r *web.Request) *web.Response {
+	if denied := authorize(r); denied != nil {
+		return denied
+	}
+
+	q := r.URL.Query()
+	page, err := parseOptionalInt(q.Get("page"), "page")
+	if err != nil {
+		return apierr.Fail(err)
+	}
+	perPage, err := parseOptionalInt(q.Get("per_page"), "per_page")
+	if err != nil {
+		return apierr.Fail(err)
+	}
+
+	result, err := actions.ListAdminDoctors(r, actions.AdminDoctorFilter{
+		Query:   q.Get("q"),
+		Page:    page,
+		PerPage: perPage,
+	})
+	if err != nil {
+		return apierr.Fail(err)
+	}
+
+	return web.JSON(result)
+}
