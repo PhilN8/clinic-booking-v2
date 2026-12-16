@@ -24,18 +24,18 @@ function doctorCountLabel(count: number): string {
 export default function Index({ doctors, todayDate, clinicTz }: IndexProps) {
     const page = usePage();
     const [query, setQuery] = useState(() => readSearchQuery(page.url));
+    const trimmedQuery = query.trim();
 
     const filteredDoctors = useMemo(() => {
-        const needle = query.trim().toLowerCase();
+        const needle = trimmedQuery.toLowerCase();
         if (!needle) return doctors;
 
         return doctors.filter((doctor) => doctor.name.toLowerCase().includes(needle));
-    }, [doctors, query]);
+    }, [doctors, trimmedQuery]);
 
     const syncSearchQuery = (nextQuery: string) => {
-        const trimmed = nextQuery.trim();
         router.replace({
-            url: trimmed ? `/doctors?q=${encodeURIComponent(trimmed)}` : '/doctors',
+            url: nextQuery ? `/doctors?q=${encodeURIComponent(nextQuery)}` : '/doctors',
             preserveState: true,
             preserveScroll: true,
         });
@@ -74,7 +74,7 @@ export default function Index({ doctors, todayDate, clinicTz }: IndexProps) {
                             placeholder="Search by name"
                             value={query}
                             onChange={(event) => updateQuery(event.target.value)}
-                            className="min-h-11 w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-20 pl-3.5 text-sm text-slate-900 placeholder:text-slate-500 focus:border-sky-600 focus:ring-2 focus:ring-sky-100 focus:outline-none"
+                            className="min-h-11 w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-20 pl-3.5 text-sm text-slate-900 placeholder:text-slate-500 focus:border-sky-600 focus:ring-2 focus:ring-sky-100 focus:outline-none [&::-webkit-search-cancel-button]:appearance-none"
                         />
                         {query.length > 0 && (
                             <button
@@ -88,8 +88,8 @@ export default function Index({ doctors, todayDate, clinicTz }: IndexProps) {
                         )}
                     </div>
                     <p className="mt-3 text-sm text-slate-600" aria-live="polite">
-                        {query.trim()
-                            ? `${filteredDoctors.length} of ${doctors.length} doctors match “${query.trim()}”.`
+                        {trimmedQuery
+                            ? `${filteredDoctors.length} of ${doctors.length} doctors match “${trimmedQuery}”.`
                             : doctorCountLabel(doctors.length)}
                     </p>
                 </div>
@@ -101,7 +101,7 @@ export default function Index({ doctors, todayDate, clinicTz }: IndexProps) {
                     </div>
                 ) : filteredDoctors.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
-                        <h2 className="text-base font-semibold text-slate-900">No doctors match “{query.trim()}”</h2>
+                        <h2 className="text-base font-semibold text-slate-900">No doctors match “{trimmedQuery}”</h2>
                         <p className="mt-1 text-sm text-slate-600">
                             Try a different name, or clear the search to see every doctor.
                         </p>

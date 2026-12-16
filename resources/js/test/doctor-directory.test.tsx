@@ -14,7 +14,7 @@ vi.mock('@inertiajs/react', () => ({
     Head: () => null,
     Link: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
     router: { replace },
-    usePage: () => ({ url: currentUrl, props: { auth: { user: null } }, flash: {} }),
+    usePage: () => ({ url: currentUrl, props: { auth: { user: null } } }),
 }));
 
 const doctors: Doctor[] = [
@@ -25,6 +25,16 @@ const doctors: Doctor[] = [
 
 function renderIndex(props: Partial<Parameters<typeof Index>[0]> = {}) {
     return render(<Index doctors={doctors} todayDate="2026-12-16" clinicTz="UTC" {...props} />);
+}
+
+async function expectReplacedUrl(url: string) {
+    await waitFor(() => {
+        expect(replace).toHaveBeenCalledWith({
+            url,
+            preserveState: true,
+            preserveScroll: true,
+        });
+    });
 }
 
 beforeEach(() => {
@@ -62,13 +72,18 @@ describe('doctor directory', () => {
 
         await user.type(screen.getByLabelText('Search doctors'), 'Alice');
 
-        await waitFor(() => {
-            expect(replace).toHaveBeenCalledWith({
-                url: '/doctors?q=Alice',
-                preserveState: true,
-                preserveScroll: true,
-            });
-        });
+        await expectReplacedUrl('/doctors?q=Alice');
+    });
+
+    it('keeps spaces in the synced URL so the URL matches the input', async () => {
+        const user = userEvent.setup();
+        renderIndex();
+
+        await user.type(screen.getByLabelText('Search doctors'), 'Dr. Alice');
+
+        await expectReplacedUrl('/doctors?q=Dr.%20Alice');
+        expect(screen.getByText('Dr. Alice Nguyen')).toBeTruthy();
+        expect(screen.queryByText('Dr. Bob Carter')).toBeNull();
     });
 
     it('encodes special characters in the synced URL', async () => {
@@ -77,13 +92,7 @@ describe('doctor directory', () => {
 
         await user.type(screen.getByLabelText('Search doctors'), 'a&b');
 
-        await waitFor(() => {
-            expect(replace).toHaveBeenCalledWith({
-                url: '/doctors?q=a%26b',
-                preserveState: true,
-                preserveScroll: true,
-            });
-        });
+        await expectReplacedUrl('/doctors?q=a%26b');
     });
 
     it('restores the search from the ?q= query string on load', () => {
@@ -102,25 +111,13 @@ describe('doctor directory', () => {
         renderIndex();
 
         await user.type(screen.getByLabelText('Search doctors'), 'alice');
-        await waitFor(() => {
-            expect(replace).toHaveBeenCalledWith({
-                url: '/doctors?q=alice',
-                preserveState: true,
-                preserveScroll: true,
-            });
-        });
+        await expectReplacedUrl('/doctors?q=alice');
         await user.click(screen.getByRole('button', { name: 'Clear search query' }));
 
         expect((screen.getByLabelText('Search doctors') as HTMLInputElement).value).toBe('');
         expect(screen.getByText('Dr. Bob Carter')).toBeTruthy();
         expect(screen.getByText('Dr. Carmen Ortiz')).toBeTruthy();
-        await waitFor(() => {
-            expect(replace).toHaveBeenCalledWith({
-                url: '/doctors',
-                preserveState: true,
-                preserveScroll: true,
-            });
-        });
+        await expectReplacedUrl('/doctors');
     });
 
     it('shows an empty state with a clear-search action when nothing matches', async () => {
