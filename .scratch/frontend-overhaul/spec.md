@@ -78,7 +78,7 @@ Keep Inertia as the page router and auth shell, and introduce TanStack Query as 
 
 - Upgrade `go.laravel.com` from `v0.2.0` to `v0.4.0` (already committed on this branch as a chore). Applied migration: `models.User` implements `auth.Authenticatable` (`AuthIdentifier`, `AuthPassword`, `AuthRememberToken`), using `strconv.FormatInt` for the identifier. No other breaking API items applied (no relationship tag renames, no maintenance mode, no CSRF `419` handlers, no ULIDs, no cache/storage/redis/db.Writer renames). Deployment-relevant default changes to review: CSRF mismatch now returns `403` with `X-CSRF-Error: token-mismatch`; fallbacks only handle `GET`/`HEAD`; sticky DB connections default `true` (`DB_STICKY=false` to opt out); `TRUSTED_PROXIES="*"` trusts only the immediate peer.
 - Replace all deprecated `FormEvent` usages with React's `SubmitEvent<HTMLFormElement>` (matching `onSubmit` typing). Do not use `FormEventHandler`; use `SubmitEventHandler` if a handler type is needed.
-- Add installed/generated frontend files (`.agents/**`, `skills-lock.json`, `handlers/openapi/openapi.json`) to the formatter ignore list, then fix the pre-existing formatting baseline in a separate chore commit before feature changes.
+- Add installed/generated frontend files (`.agents/**`, `skills-lock.json`, `handlers/openapi/openapi.json`, plus generated build/storage paths) to the formatter ignore list, normalize repository line endings to LF so Windows checkouts match CI, and make the pre-existing formatting baseline pass in a separate chore commit before feature changes.
 
 ### Frontend architecture (Inertia + TanStack Query)
 
