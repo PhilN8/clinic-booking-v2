@@ -4,10 +4,10 @@
 
 **Blocked by:** 04 (Guest booking flow), 07 (Admin appointment actions), 08 (Admin doctors page), 09 (Admin users page)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Shared layout has a responsive header/mobile navigation and consistent active link and flash/toast presentation
-- [ ] Patient appointments, patient detail appointments, doctor schedule, auth, and error pages use shared primitives and match the updated visual language
-- [ ] Existing behavior is unchanged and all existing Go feature tests pass
-- [ ] Frontend consistency smoke tests cover the layout navigation where useful
-- [ ] Work is committed on the branch as a focused commit with this ticket updated
+- [x] Shared layout has a responsive header/mobile navigation and consistent active link and flash/toast presentation
+- [x] Patient appointments, patient detail appointments, doctor schedule, auth, and error pages use shared primitives and match the updated visual language
+- [x] Existing behavior is unchanged and all existing Go feature tests pass
+- [x] Frontend consistency smoke tests cover the layout navigation where useful
+- [x] Work is committed on the branch as a focused commit with this ticket updated

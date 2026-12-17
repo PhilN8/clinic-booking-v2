@@ -20,14 +20,13 @@ const sizeClasses: Record<ButtonSize, string> = {
     md: 'min-h-11 px-4 py-2 text-sm sm:min-h-10',
 };
 
+export function buttonClassName(variant: ButtonVariant = 'secondary', size: ButtonSize = 'md', className = ''): string {
+    return `inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none disabled:cursor-not-allowed ${variantClasses[variant]} ${sizeClasses[size]} ${className}`;
+}
+
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     ({ variant = 'secondary', size = 'md', type = 'button', className = '', ...rest }, ref) => (
-        <button
-            ref={ref}
-            type={type}
-            className={`inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none disabled:cursor-not-allowed ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
-            {...rest}
-        />
+        <button ref={ref} type={type} className={buttonClassName(variant, size, className)} {...rest} />
     ),
 );
 
