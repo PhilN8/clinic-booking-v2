@@ -11,13 +11,13 @@ import { ErrorState, FormError } from '@/components/ui/ErrorState';
 import { Field } from '@/components/ui/Field';
 import { Input } from '@/components/ui/Input';
 import { Pagination } from '@/components/ui/Pagination';
-import { SearchInput } from '@/components/ui/SearchInput';
 import { Table, TableBody, TableHead, TableRow, Td, Th } from '@/components/ui/Table';
 import { useToast } from '@/components/ui/Toast';
 import AdminLayout from '@/layouts/AdminLayout';
 import { ApiError, api } from '@/lib/api';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
-import { type Doctor, type PaginatedResponse } from '@/types/clinic';
+import { AdminDoctorsFilters } from '@/pages/Admin/AdminDoctorsFilters';
+import { type Doctor, type PaginatedResponse, type PaginationMeta } from '@/types/clinic';
 
 interface AdminDoctorsProps {
     todayDate: string;
@@ -25,6 +25,13 @@ interface AdminDoctorsProps {
     maxBookingDays: number;
     clinicTz: string;
 }
+
+const doctorTableColumns: { key: string; label: string; className?: string }[] = [
+    { key: 'name', label: 'Name' },
+    { key: 'hours', label: 'Working hours' },
+    { key: 'account', label: 'Account' },
+    { key: 'actions', label: 'Actions', className: 'text-right' },
+];
 
 function validateWorkingHoursClient(start: string, end: string): { start?: string; end?: string } {
     const hhmm = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -100,18 +107,6 @@ function CreateDoctorDialog({ open, onClose }: { open: boolean; onClose: () => v
     const [createUser, setCreateUser] = useState(true);
     const [formError, setFormError] = useState<string | null>(null);
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-    useEffect(() => {
-        if (open) {
-            setName('');
-            setEmail('');
-            setStartWorkingHour('08:00');
-            setEndWorkingHour('17:00');
-            setCreateUser(true);
-            setFormError(null);
-            setFieldErrors({});
-        }
-    }, [open]);
 
     const createMutation = useMutation({
         mutationFn: (payload: {
@@ -237,7 +232,7 @@ function CreateDoctorDialog({ open, onClose }: { open: boolean; onClose: () => v
                         type="checkbox"
                         checked={createUser}
                         onChange={(event) => setCreateUser(event.target.checked)}
-                        className="h-4 w-4 rounded border-slate-300 text-sky-700 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none"
+                        className="size-4 rounded border-slate-300 text-sky-700 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none"
                     />
                     <span>Create user account</span>
                 </label>
@@ -267,16 +262,6 @@ function EditDoctorDialog({ doctor, onClose }: { doctor: Doctor | null; onClose:
     const [endWorkingHour, setEndWorkingHour] = useState(doctor?.end_working_hour ?? '17:00');
     const [formError, setFormError] = useState<string | null>(null);
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-    useEffect(() => {
-        if (doctor) {
-            setName(doctor.name);
-            setStartWorkingHour(doctor.start_working_hour);
-            setEndWorkingHour(doctor.end_working_hour);
-            setFormError(null);
-            setFieldErrors({});
-        }
-    }, [doctor]);
 
     const updateMutation = useMutation({
         mutationFn: (payload: { id: number; name: string; start_working_hour: string; end_working_hour: string }) =>
@@ -384,6 +369,140 @@ function EditDoctorDialog({ doctor, onClose }: { doctor: Doctor | null; onClose:
     );
 }
 
+function DoctorsSkeleton() {
+    return (
+        <Card className="p-6" aria-busy="true">
+            <div role="status" className="space-y-3">
+                <p className="text-sm font-medium text-slate-600">Loading doctors…</p>
+                {Array.from({ length: 2 }, (_, index) => (
+                    <div key={index} className="h-10 animate-pulse rounded-lg bg-slate-100" />
+                ))}
+            </div>
+        </Card>
+    );
+}
+
+function DoctorsError({ message, onRetry }: { message: string; onRetry: () => void }) {
+    return <ErrorState title="Could not load doctors" message={message} onRetry={onRetry} />;
+}
+
+function DoctorsEmpty({ hasSearch, onAddDoctor }: { hasSearch: boolean; onAddDoctor: () => void }) {
+    return (
+        <EmptyState
+            title="No doctors found"
+            description={hasSearch ? 'No doctors match your search.' : 'Add a doctor to get started.'}
+            action={
+                <Button variant="primary" size="sm" onClick={onAddDoctor}>
+                    Add doctor
+                </Button>
+            }
+        />
+    );
+}
+
+function DoctorsTable({
+    rows,
+    meta,
+    onEdit,
+    onPageChange,
+    onPerPageChange,
+}: {
+    rows: Doctor[];
+    meta?: PaginationMeta;
+    onEdit: (doctor: Doctor) => void;
+    onPageChange: (page: number) => void;
+    onPerPageChange: (perPage: number) => void;
+}) {
+    return (
+        <Card className="overflow-hidden">
+            <Table>
+                <TableHead>
+                    <tr>
+                        {doctorTableColumns.map((column) => (
+                            <Th key={column.key} className={column.className}>
+                                {column.label}
+                            </Th>
+                        ))}
+                    </tr>
+                </TableHead>
+                <TableBody>
+                    {rows.map((doctor) => (
+                        <TableRow key={doctor.id}>
+                            <Td className="font-medium text-slate-900">{doctor.name}</Td>
+                            <Td className="tabular-nums">
+                                {doctor.start_working_hour} – {doctor.end_working_hour}
+                            </Td>
+                            <Td>
+                                <Badge variant={doctor.user_id ? 'sky' : 'neutral'}>
+                                    {doctor.user_id ? 'Linked' : 'Profile only'}
+                                </Badge>
+                            </Td>
+                            <Td className="text-right">
+                                <Button variant="secondary" size="sm" onClick={() => onEdit(doctor)}>
+                                    Edit
+                                </Button>
+                            </Td>
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
+            {meta && <Pagination meta={meta} onPageChange={onPageChange} onPerPageChange={onPerPageChange} />}
+        </Card>
+    );
+}
+
+interface DoctorsDataViewProps {
+    isPending: boolean;
+    isError: boolean;
+    error: unknown;
+    refetch: () => void;
+    rows: Doctor[];
+    meta?: PaginationMeta;
+    hasSearch: boolean;
+    onAddDoctor: () => void;
+    onEdit: (doctor: Doctor) => void;
+    onPageChange: (page: number) => void;
+    onPerPageChange: (perPage: number) => void;
+}
+
+function DoctorsDataView({
+    isPending,
+    isError,
+    error,
+    refetch,
+    rows,
+    meta,
+    hasSearch,
+    onAddDoctor,
+    onEdit,
+    onPageChange,
+    onPerPageChange,
+}: DoctorsDataViewProps) {
+    if (isPending) {
+        return <DoctorsSkeleton />;
+    }
+    if (isError) {
+        return (
+            <DoctorsError
+                message={error instanceof ApiError ? error.message : 'Unable to load doctors right now.'}
+                onRetry={refetch}
+            />
+        );
+    }
+    if (rows.length === 0) {
+        return <DoctorsEmpty hasSearch={hasSearch} onAddDoctor={onAddDoctor} />;
+    }
+    return (
+        <DoctorsTable
+            rows={rows}
+            meta={meta}
+            onEdit={onEdit}
+            onPageChange={onPageChange}
+            onPerPageChange={onPerPageChange}
+        />
+    );
+}
+
 export default function AdminDoctors({ clinicTz }: AdminDoctorsProps) {
     const [searchInput, setSearchInput] = useState('');
     const debouncedQuery = useDebouncedValue(searchInput.trim(), 150);
@@ -426,109 +545,33 @@ export default function AdminDoctors({ clinicTz }: AdminDoctorsProps) {
                 }
             >
                 <div className="space-y-4">
-                    <Card className="p-4 sm:p-5">
-                        <SearchInput
-                            label="Search doctors"
-                            value={searchInput}
-                            onChange={setSearchInput}
-                            placeholder="Search by doctor name"
-                            className="max-w-md"
-                        />
-                    </Card>
+                    <AdminDoctorsFilters
+                        searchInput={searchInput}
+                        setSearchInput={setSearchInput}
+                        onClearSearch={() => setSearchInput('')}
+                        hasSearch={hasSearch}
+                    />
 
-                    {doctorsQuery.isPending ? (
-                        <Card className="p-6" aria-busy="true">
-                            <div role="status" className="space-y-3">
-                                <p className="text-sm font-medium text-slate-600">Loading doctors…</p>
-                                <div className="h-10 animate-pulse rounded-lg bg-slate-100" />
-                                <div className="h-10 animate-pulse rounded-lg bg-slate-100" />
-                            </div>
-                        </Card>
-                    ) : doctorsQuery.isError ? (
-                        <ErrorState
-                            title="Could not load doctors"
-                            message={
-                                doctorsQuery.error instanceof ApiError
-                                    ? doctorsQuery.error.message
-                                    : 'Unable to load doctors right now.'
-                            }
-                            onRetry={() => void doctorsQuery.refetch()}
-                        />
-                    ) : rows.length === 0 ? (
-                        <EmptyState
-                            title="No doctors found"
-                            description={hasSearch ? 'No doctors match your search.' : 'Add a doctor to get started.'}
-                            action={
-                                hasSearch ? (
-                                    <Button
-                                        variant="secondary"
-                                        size="sm"
-                                        onClick={() => {
-                                            setSearchInput('');
-                                            setPage(1);
-                                        }}
-                                    >
-                                        Clear search
-                                    </Button>
-                                ) : (
-                                    <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
-                                        Add doctor
-                                    </Button>
-                                )
-                            }
-                        />
-                    ) : (
-                        <Card className="overflow-hidden">
-                            <Table>
-                                <TableHead>
-                                    <tr>
-                                        <Th>Name</Th>
-                                        <Th>Working hours</Th>
-                                        <Th>Account</Th>
-                                        <Th className="text-right">Actions</Th>
-                                    </tr>
-                                </TableHead>
-                                <TableBody>
-                                    {rows.map((doctor) => (
-                                        <TableRow key={doctor.id}>
-                                            <Td className="font-medium text-slate-900">{doctor.name}</Td>
-                                            <Td className="tabular-nums">
-                                                {doctor.start_working_hour} – {doctor.end_working_hour}
-                                            </Td>
-                                            <Td>
-                                                <Badge variant={doctor.user_id ? 'sky' : 'neutral'}>
-                                                    {doctor.user_id ? 'Linked' : 'Profile only'}
-                                                </Badge>
-                                            </Td>
-                                            <Td className="text-right">
-                                                <Button
-                                                    variant="secondary"
-                                                    size="sm"
-                                                    onClick={() => setEditing(doctor)}
-                                                >
-                                                    Edit
-                                                </Button>
-                                            </Td>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                            {meta && (
-                                <Pagination
-                                    meta={meta}
-                                    onPageChange={setPage}
-                                    onPerPageChange={(nextPerPage) => {
-                                        setPerPage(nextPerPage);
-                                        setPage(1);
-                                    }}
-                                />
-                            )}
-                        </Card>
-                    )}
+                    <DoctorsDataView
+                        isPending={doctorsQuery.isPending}
+                        isError={doctorsQuery.isError}
+                        error={doctorsQuery.error}
+                        refetch={() => void doctorsQuery.refetch()}
+                        rows={rows}
+                        meta={meta}
+                        hasSearch={hasSearch}
+                        onAddDoctor={() => setCreateOpen(true)}
+                        onEdit={(doctor) => setEditing(doctor)}
+                        onPageChange={setPage}
+                        onPerPageChange={(nextPerPage) => {
+                            setPerPage(nextPerPage);
+                            setPage(1);
+                        }}
+                    />
                 </div>
 
                 <CreateDoctorDialog open={createOpen} onClose={() => setCreateOpen(false)} />
-                <EditDoctorDialog doctor={editing} onClose={() => setEditing(null)} />
+                <EditDoctorDialog key={editing?.id ?? 'none'} doctor={editing} onClose={() => setEditing(null)} />
             </AdminLayout>
         </>
     );

@@ -24,38 +24,7 @@ function isActivePath(pathname: string, href: string): boolean {
     return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-const navLinkBaseClassName =
-    'rounded-md px-2.5 py-2 text-sm font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none';
-
-export default function ClinicLayout({
-    patients,
-    activePatientId,
-    onPatientChange,
-    clinicTz,
-    children,
-}: ClinicLayoutProps) {
-    const page = usePage();
-    const props = page.props as { auth?: { user?: AuthUser | null } };
-    const authUser = props.auth?.user ?? null;
-    const [mobileOpen, setMobileOpen] = useState(false);
-
-    const pathname = page.url.split('?')[0].split('#')[0];
-
-    useEffect(() => {
-        if (!mobileOpen) return;
-        const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') {
-                setMobileOpen(false);
-            }
-        };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [mobileOpen]);
-
-    const flash = page.flash as Record<string, unknown> | undefined;
-    const successMsg = typeof flash?.success === 'string' ? flash.success : null;
-    const errorMsg = typeof flash?.error === 'string' ? flash.error : null;
-
+function buildNavItems(authUser: AuthUser | null): NavItem[] {
     const navItems: NavItem[] = [
         { href: '/', label: 'Home' },
         { href: '/doctors', label: 'Doctors' },
@@ -70,16 +39,41 @@ export default function ClinicLayout({
         navItems.push({ href: '/admin', label: 'Admin' });
     }
     navItems.push({ href: '/docs', label: 'API docs', external: true });
+    return navItems;
+}
 
-    const renderNavItems = (onNavigate?: () => void) =>
-        navItems.map((item) => {
-            const active = isActivePath(pathname, item.href);
-            const className = `${navLinkBaseClassName} ${
-                active ? 'bg-sky-50 text-sky-800' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-            }`;
-            if (item.external) {
+const navLinkBaseClassName =
+    'rounded-md px-2.5 py-2 text-sm font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none';
+
+interface ClinicNavLinksProps {
+    items: NavItem[];
+    pathname: string;
+    onNavigate?: () => void;
+}
+
+function ClinicNavLinks({ items, pathname, onNavigate }: ClinicNavLinksProps) {
+    return (
+        <>
+            {items.map((item) => {
+                const active = isActivePath(pathname, item.href);
+                const className = `${navLinkBaseClassName} ${
+                    active ? 'bg-sky-50 text-sky-800' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                }`;
+                if (item.external) {
+                    return (
+                        <a
+                            key={item.href}
+                            href={item.href}
+                            aria-current={active ? 'page' : undefined}
+                            onClick={onNavigate}
+                            className={className}
+                        >
+                            {item.label}
+                        </a>
+                    );
+                }
                 return (
-                    <a
+                    <Link
                         key={item.href}
                         href={item.href}
                         aria-current={active ? 'page' : undefined}
@@ -87,27 +81,27 @@ export default function ClinicLayout({
                         className={className}
                     >
                         {item.label}
-                    </a>
+                    </Link>
                 );
-            }
-            return (
-                <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={active ? 'page' : undefined}
-                    onClick={onNavigate}
-                    className={className}
-                >
-                    {item.label}
-                </Link>
-            );
-        });
+            })}
+        </>
+    );
+}
 
+interface AccountControlsProps {
+    clinicTz?: string;
+    patients?: Patient[];
+    activePatientId?: number;
+    onPatientChange?: (patientId: number) => void;
+    authUser: AuthUser | null;
+}
+
+function AccountControls({ clinicTz, patients, activePatientId, onPatientChange, authUser }: AccountControlsProps) {
     const handleLogout = () => {
         router.post('/logout');
     };
 
-    const accountControls = (
+    return (
         <>
             {clinicTz && (
                 <span className="hidden rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600 sm:inline-block">
@@ -153,6 +147,107 @@ export default function ClinicLayout({
             )}
         </>
     );
+}
+
+interface MobileMenuButtonProps {
+    open: boolean;
+    onToggle: () => void;
+}
+
+function MobileMenuButton({ open, onToggle }: MobileMenuButtonProps) {
+    return (
+        <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={open}
+            aria-controls="mobile-navigation"
+            aria-label={open ? 'Close navigation' : 'Open navigation'}
+            className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 transition-colors duration-150 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none md:hidden"
+        >
+            {open ? (
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
+                    <path d="M5.28 4.22a.75.75 0 0 0-1.06 1.06L8.94 10l-4.72 4.72a.75.75 0 1 0 1.06 1.06L10 11.06l4.72 4.72a.75.75 0 1 0 1.06-1.06L11.06 10l4.72-4.72a.75.75 0 1 0 1.06-1.06L10 8.94 5.28 4.22Z" />
+                </svg>
+            ) : (
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
+                    <path
+                        fillRule="evenodd"
+                        d="M2 4.75A.75.75 0 0 1 2.75 4h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 4.75Zm0 5A.75.75 0 0 1 2.75 9h14.5a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1-.75-.75Zm0 5a.75.75 0 0 1 .75-.75h14.5a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1-.75-.75Z"
+                        clipRule="evenodd"
+                    />
+                </svg>
+            )}
+        </button>
+    );
+}
+
+interface FlashBannersProps {
+    successMsg: string | null;
+    errorMsg: string | null;
+}
+
+function FlashBanners({ successMsg, errorMsg }: FlashBannersProps) {
+    return (
+        <>
+            {successMsg && (
+                <div
+                    role="status"
+                    className="mb-6 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-medium text-sky-900"
+                >
+                    {successMsg}
+                </div>
+            )}
+            {errorMsg && (
+                <div
+                    role="alert"
+                    className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+                >
+                    {errorMsg}
+                </div>
+            )}
+        </>
+    );
+}
+
+export default function ClinicLayout({
+    patients,
+    activePatientId,
+    onPatientChange,
+    clinicTz,
+    children,
+}: ClinicLayoutProps) {
+    const page = usePage();
+    const props = page.props as { auth?: { user?: AuthUser | null } };
+    const authUser = props.auth?.user ?? null;
+    const [mobileOpen, setMobileOpen] = useState(false);
+
+    const pathname = page.url.split('?')[0].split('#')[0];
+
+    useEffect(() => {
+        if (!mobileOpen) return;
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setMobileOpen(false);
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [mobileOpen]);
+
+    const flash = page.flash as Record<string, unknown> | undefined;
+    const successMsg = typeof flash?.success === 'string' ? flash.success : null;
+    const errorMsg = typeof flash?.error === 'string' ? flash.error : null;
+    const navItems = buildNavItems(authUser);
+
+    const accountControls = (
+        <AccountControls
+            clinicTz={clinicTz}
+            patients={patients}
+            activePatientId={activePatientId}
+            onPatientChange={onPatientChange}
+            authUser={authUser}
+        />
+    );
 
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -167,40 +262,23 @@ export default function ClinicLayout({
                                 Clinic Booking
                             </Link>
                             <nav aria-label="Primary navigation" className="hidden items-center gap-1 md:flex">
-                                {renderNavItems()}
+                                <ClinicNavLinks items={navItems} pathname={pathname} />
                             </nav>
                         </div>
 
                         <div className="hidden items-center gap-3 md:flex">{accountControls}</div>
 
-                        <button
-                            type="button"
-                            onClick={() => setMobileOpen((open) => !open)}
-                            aria-expanded={mobileOpen}
-                            aria-controls="mobile-navigation"
-                            aria-label={mobileOpen ? 'Close navigation' : 'Open navigation'}
-                            className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 transition-colors duration-150 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none md:hidden"
-                        >
-                            {mobileOpen ? (
-                                <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-                                    <path d="M5.28 4.22a.75.75 0 0 0-1.06 1.06L8.94 10l-4.72 4.72a.75.75 0 1 0 1.06 1.06L10 11.06l4.72 4.72a.75.75 0 1 0 1.06-1.06L11.06 10l4.72-4.72a.75.75 0 0 0-1.06-1.06L10 8.94 5.28 4.22Z" />
-                                </svg>
-                            ) : (
-                                <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5">
-                                    <path
-                                        fillRule="evenodd"
-                                        d="M2 4.75A.75.75 0 0 1 2.75 4h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 4.75Zm0 5A.75.75 0 0 1 2.75 9h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 9.75Zm0 5a.75.75 0 0 1 .75-.75h14.5a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1-.75-.75Z"
-                                        clipRule="evenodd"
-                                    />
-                                </svg>
-                            )}
-                        </button>
+                        <MobileMenuButton open={mobileOpen} onToggle={() => setMobileOpen((open) => !open)} />
                     </div>
 
                     {mobileOpen && (
                         <div id="mobile-navigation" className="border-t border-slate-200 py-3 md:hidden">
                             <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
-                                {renderNavItems(() => setMobileOpen(false))}
+                                <ClinicNavLinks
+                                    items={navItems}
+                                    pathname={pathname}
+                                    onNavigate={() => setMobileOpen(false)}
+                                />
                             </nav>
                             <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-200 pt-3">
                                 {accountControls}
@@ -211,22 +289,7 @@ export default function ClinicLayout({
             </header>
 
             <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-                {successMsg && (
-                    <div
-                        role="status"
-                        className="mb-6 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-medium text-sky-900"
-                    >
-                        {successMsg}
-                    </div>
-                )}
-                {errorMsg && (
-                    <div
-                        role="alert"
-                        className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
-                    >
-                        {errorMsg}
-                    </div>
-                )}
+                <FlashBanners successMsg={successMsg} errorMsg={errorMsg} />
                 {children}
             </main>
         </div>

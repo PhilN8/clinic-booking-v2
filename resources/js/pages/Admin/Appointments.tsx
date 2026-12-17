@@ -11,17 +11,18 @@ import { ErrorState, FormError } from '@/components/ui/ErrorState';
 import { Field } from '@/components/ui/Field';
 import { Input, Select } from '@/components/ui/Input';
 import { Pagination } from '@/components/ui/Pagination';
-import { SearchInput } from '@/components/ui/SearchInput';
 import { Table, TableBody, TableHead, TableRow, Td, Th } from '@/components/ui/Table';
 import { useToast } from '@/components/ui/Toast';
 import AdminLayout from '@/layouts/AdminLayout';
 import { ApiError, api } from '@/lib/api';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
+import { AdminAppointmentsFilters } from '@/pages/Admin/AdminAppointmentsFilters';
 import {
     type AdminAppointmentRow,
     type Appointment,
     type Doctor,
     type PaginatedResponse,
+    type PaginationMeta,
     type Patient,
     type Slot,
 } from '@/types/clinic';
@@ -109,6 +110,11 @@ function SlotSelectField({
     );
 }
 
+function initialRescheduleDate(appointment: AdminAppointmentRow | null, todayDate: string): string {
+    const base = appointment?.appointment_date ?? todayDate;
+    return base >= todayDate ? base : todayDate;
+}
+
 function BookAppointmentDialog({
     open,
     onClose,
@@ -135,16 +141,6 @@ function BookAppointmentDialog({
     const [appointmentDate, setAppointmentDate] = useState(todayDate);
     const [startTime, setStartTime] = useState('');
     const [formError, setFormError] = useState<string | null>(null);
-
-    useEffect(() => {
-        if (open) {
-            setDoctorId(doctors[0]?.id ? String(doctors[0].id) : '');
-            setPatientId(patients[0]?.id ? String(patients[0].id) : '');
-            setAppointmentDate(todayDate);
-            setStartTime('');
-            setFormError(null);
-        }
-    }, [open, doctors, patients, todayDate]);
 
     const bookMutation = useMutation({
         mutationFn: (payload: {
@@ -282,17 +278,9 @@ function RescheduleAppointmentDialog({
     const toast = useToast();
     const dateFieldId = useId();
 
-    const [newDate, setNewDate] = useState(appointment?.appointment_date ?? todayDate);
+    const [newDate, setNewDate] = useState(() => initialRescheduleDate(appointment, todayDate));
     const [newStartTime, setNewStartTime] = useState('');
     const [formError, setFormError] = useState<string | null>(null);
-
-    useEffect(() => {
-        if (appointment) {
-            setNewDate(appointment.appointment_date >= todayDate ? appointment.appointment_date : todayDate);
-            setNewStartTime('');
-            setFormError(null);
-        }
-    }, [appointment, todayDate]);
 
     const rescheduleMutation = useMutation({
         mutationFn: (payload: { id: number; new_appointment_date: string; new_start_time: string }) =>
@@ -398,13 +386,6 @@ function CancelAppointmentDialog({
     const [reason, setReason] = useState('');
     const [formError, setFormError] = useState<string | null>(null);
 
-    useEffect(() => {
-        if (appointment) {
-            setReason('');
-            setFormError(null);
-        }
-    }, [appointment]);
-
     const cancelMutation = useMutation({
         mutationFn: (payload: { id: number; reason?: string }) =>
             api<Appointment>(`/admin/data/appointments/${payload.id}/cancel`, {
@@ -473,6 +454,183 @@ function CancelAppointmentDialog({
     );
 }
 
+const appointmentTableColumns: { key: string; label: string; className?: string }[] = [
+    { key: 'date', label: 'Date & time' },
+    { key: 'patient', label: 'Patient' },
+    { key: 'doctor', label: 'Doctor' },
+    { key: 'status', label: 'Status' },
+    { key: 'actions', label: 'Actions', className: 'text-right' },
+];
+
+function AppointmentsSkeleton() {
+    return (
+        <Card className="p-6" aria-busy="true">
+            <div role="status" className="space-y-3">
+                <p className="text-sm font-medium text-slate-600">Loading appointments…</p>
+                {Array.from({ length: 3 }, (_, index) => (
+                    <div key={index} className="h-10 animate-pulse rounded-lg bg-slate-100" />
+                ))}
+            </div>
+        </Card>
+    );
+}
+
+function AppointmentsError({ message, onRetry }: { message: string; onRetry: () => void }) {
+    return <ErrorState title="Could not load appointments" message={message} onRetry={onRetry} />;
+}
+
+function AppointmentsEmpty({
+    hasActiveFilters,
+    onClearFilters,
+}: {
+    hasActiveFilters: boolean;
+    onClearFilters: () => void;
+}) {
+    return (
+        <EmptyState
+            title="No appointments found"
+            description={
+                hasActiveFilters
+                    ? 'No appointments match the current search or filters.'
+                    : 'There are no appointments recorded yet.'
+            }
+            action={
+                hasActiveFilters ? (
+                    <Button variant="secondary" size="sm" onClick={onClearFilters}>
+                        Clear filters
+                    </Button>
+                ) : undefined
+            }
+        />
+    );
+}
+
+function AppointmentsTable({
+    rows,
+    meta,
+    onReschedule,
+    onCancel,
+    onPageChange,
+    onPerPageChange,
+}: {
+    rows: AdminAppointmentRow[];
+    meta?: PaginationMeta;
+    onReschedule: (row: AdminAppointmentRow) => void;
+    onCancel: (row: AdminAppointmentRow) => void;
+    onPageChange: (page: number) => void;
+    onPerPageChange: (perPage: number) => void;
+}) {
+    return (
+        <Card className="overflow-hidden">
+            <Table>
+                <TableHead>
+                    <tr>
+                        {appointmentTableColumns.map((column) => (
+                            <Th key={column.key} className={column.className}>
+                                {column.label}
+                            </Th>
+                        ))}
+                    </tr>
+                </TableHead>
+                <TableBody>
+                    {rows.map((row) => (
+                        <TableRow key={row.id}>
+                            <Td className="whitespace-nowrap tabular-nums">
+                                <div className="font-medium text-slate-900">{row.appointment_date}</div>
+                                <div className="text-xs text-slate-500">
+                                    {row.start_time} – {row.end_time}
+                                </div>
+                            </Td>
+                            <Td className="font-medium text-slate-900">{row.patient_name}</Td>
+                            <Td>{row.doctor_name}</Td>
+                            <Td>
+                                <div className="flex flex-col items-start gap-1">
+                                    <Badge variant={row.status === 'booked' ? 'sky' : 'red'}>
+                                        {row.status === 'booked' ? 'Booked' : 'Cancelled'}
+                                    </Badge>
+                                    {row.cancellation_reason && (
+                                        <span className="text-xs text-slate-500">{row.cancellation_reason}</span>
+                                    )}
+                                </div>
+                            </Td>
+                            <Td className="text-right whitespace-nowrap">
+                                {row.status === 'booked' ? (
+                                    <div className="inline-flex items-center gap-2">
+                                        <Button variant="secondary" size="sm" onClick={() => onReschedule(row)}>
+                                            Reschedule
+                                        </Button>
+                                        <Button variant="ghost" size="sm" onClick={() => onCancel(row)}>
+                                            Cancel
+                                        </Button>
+                                    </div>
+                                ) : (
+                                    <span className="text-xs text-slate-400">—</span>
+                                )}
+                            </Td>
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
+            {meta && <Pagination meta={meta} onPageChange={onPageChange} onPerPageChange={onPerPageChange} />}
+        </Card>
+    );
+}
+
+interface AppointmentsDataViewProps {
+    isPending: boolean;
+    isError: boolean;
+    error: unknown;
+    refetch: () => void;
+    rows: AdminAppointmentRow[];
+    meta?: PaginationMeta;
+    hasActiveFilters: boolean;
+    onClearFilters: () => void;
+    onReschedule: (row: AdminAppointmentRow) => void;
+    onCancel: (row: AdminAppointmentRow) => void;
+    onPageChange: (page: number) => void;
+    onPerPageChange: (perPage: number) => void;
+}
+
+function AppointmentsDataView({
+    isPending,
+    isError,
+    error,
+    refetch,
+    rows,
+    meta,
+    hasActiveFilters,
+    onClearFilters,
+    onReschedule,
+    onCancel,
+    onPageChange,
+    onPerPageChange,
+}: AppointmentsDataViewProps) {
+    if (isPending) {
+        return <AppointmentsSkeleton />;
+    }
+    if (isError) {
+        return (
+            <AppointmentsError
+                message={error instanceof ApiError ? error.message : 'Unable to load appointments right now.'}
+                onRetry={refetch}
+            />
+        );
+    }
+    if (rows.length === 0) {
+        return <AppointmentsEmpty hasActiveFilters={hasActiveFilters} onClearFilters={onClearFilters} />;
+    }
+    return (
+        <AppointmentsTable
+            rows={rows}
+            meta={meta}
+            onReschedule={onReschedule}
+            onCancel={onCancel}
+            onPageChange={onPageChange}
+            onPerPageChange={onPerPageChange}
+        />
+    );
+}
+
 export default function AdminAppointments({
     todayDate,
     maxBookingDate,
@@ -480,11 +638,6 @@ export default function AdminAppointments({
     doctors = [],
     patients = [],
 }: AdminAppointmentsProps) {
-    const statusId = useId();
-    const doctorId = useId();
-    const dateFromId = useId();
-    const dateToId = useId();
-
     const [searchInput, setSearchInput] = useState('');
     const debouncedQuery = useDebouncedValue(searchInput.trim(), 150);
     const [status, setStatus] = useState('');
@@ -530,6 +683,8 @@ export default function AdminAppointments({
         placeholderData: keepPreviousData,
     });
 
+    const rows = appointmentsQuery.data?.data ?? [];
+    const meta = appointmentsQuery.data?.meta;
     const hasActiveFilters = Boolean(searchInput.trim() || status || selectedDoctorId || dateFrom || dateTo);
 
     const clearFilters = () => {
@@ -540,9 +695,6 @@ export default function AdminAppointments({
         setDateTo('');
         setPage(1);
     };
-
-    const rows = appointmentsQuery.data?.data ?? [];
-    const meta = appointmentsQuery.data?.meta;
 
     return (
         <>
@@ -558,210 +710,66 @@ export default function AdminAppointments({
                 }
             >
                 <div className="space-y-4">
-                    <Card className="p-4 sm:p-5">
-                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-                            <SearchInput
-                                label="Search"
-                                value={searchInput}
-                                onChange={setSearchInput}
-                                placeholder="Doctor or patient name"
-                                className="sm:col-span-2"
-                            />
+                    <AdminAppointmentsFilters
+                        searchInput={searchInput}
+                        setSearchInput={setSearchInput}
+                        status={status}
+                        setStatus={setStatus}
+                        selectedDoctorId={selectedDoctorId}
+                        setSelectedDoctorId={setSelectedDoctorId}
+                        dateFrom={dateFrom}
+                        setDateFrom={setDateFrom}
+                        dateTo={dateTo}
+                        setDateTo={setDateTo}
+                        doctors={doctors}
+                        onClearFilters={clearFilters}
+                        onFilterChanged={() => setPage(1)}
+                        hasActiveFilters={hasActiveFilters}
+                    />
 
-                            <Field label="Status" htmlFor={statusId}>
-                                <Select
-                                    id={statusId}
-                                    value={status}
-                                    onChange={(event) => {
-                                        setStatus(event.target.value);
-                                        setPage(1);
-                                    }}
-                                >
-                                    <option value="">All statuses</option>
-                                    <option value="booked">Booked</option>
-                                    <option value="cancelled">Cancelled</option>
-                                </Select>
-                            </Field>
-
-                            <Field label="Doctor" htmlFor={doctorId}>
-                                <Select
-                                    id={doctorId}
-                                    value={selectedDoctorId}
-                                    onChange={(event) => {
-                                        setSelectedDoctorId(event.target.value);
-                                        setPage(1);
-                                    }}
-                                >
-                                    <option value="">All doctors</option>
-                                    {doctors.map((doctor) => (
-                                        <option key={doctor.id} value={String(doctor.id)}>
-                                            {doctor.name}
-                                        </option>
-                                    ))}
-                                </Select>
-                            </Field>
-
-                            <Field label="From date" htmlFor={dateFromId}>
-                                <Input
-                                    id={dateFromId}
-                                    type="date"
-                                    value={dateFrom}
-                                    onChange={(event) => {
-                                        setDateFrom(event.target.value);
-                                        setPage(1);
-                                    }}
-                                />
-                            </Field>
-
-                            <Field label="To date" htmlFor={dateToId}>
-                                <Input
-                                    id={dateToId}
-                                    type="date"
-                                    value={dateTo}
-                                    onChange={(event) => {
-                                        setDateTo(event.target.value);
-                                        setPage(1);
-                                    }}
-                                />
-                            </Field>
-                        </div>
-
-                        {hasActiveFilters && (
-                            <div className="mt-3 flex justify-end">
-                                <Button variant="ghost" size="sm" onClick={clearFilters}>
-                                    Clear filters
-                                </Button>
-                            </div>
-                        )}
-                    </Card>
-
-                    {appointmentsQuery.isPending ? (
-                        <Card className="p-6" aria-busy="true">
-                            <div role="status" className="space-y-3">
-                                <p className="text-sm font-medium text-slate-600">Loading appointments…</p>
-                                <div className="h-10 animate-pulse rounded-lg bg-slate-100" />
-                                <div className="h-10 animate-pulse rounded-lg bg-slate-100" />
-                                <div className="h-10 animate-pulse rounded-lg bg-slate-100" />
-                            </div>
-                        </Card>
-                    ) : appointmentsQuery.isError ? (
-                        <ErrorState
-                            title="Could not load appointments"
-                            message={
-                                appointmentsQuery.error instanceof ApiError
-                                    ? appointmentsQuery.error.message
-                                    : 'Unable to load appointments right now.'
-                            }
-                            onRetry={() => void appointmentsQuery.refetch()}
-                        />
-                    ) : rows.length === 0 ? (
-                        <EmptyState
-                            title="No appointments found"
-                            description={
-                                hasActiveFilters
-                                    ? 'No appointments match the current search or filters.'
-                                    : 'There are no appointments recorded yet.'
-                            }
-                            action={
-                                hasActiveFilters ? (
-                                    <Button variant="secondary" size="sm" onClick={clearFilters}>
-                                        Clear filters
-                                    </Button>
-                                ) : undefined
-                            }
-                        />
-                    ) : (
-                        <Card className="overflow-hidden">
-                            <Table>
-                                <TableHead>
-                                    <tr>
-                                        <Th>Date &amp; time</Th>
-                                        <Th>Patient</Th>
-                                        <Th>Doctor</Th>
-                                        <Th>Status</Th>
-                                        <Th className="text-right">Actions</Th>
-                                    </tr>
-                                </TableHead>
-                                <TableBody>
-                                    {rows.map((row) => (
-                                        <TableRow key={row.id}>
-                                            <Td className="whitespace-nowrap tabular-nums">
-                                                <div className="font-medium text-slate-900">{row.appointment_date}</div>
-                                                <div className="text-xs text-slate-500">
-                                                    {row.start_time} – {row.end_time}
-                                                </div>
-                                            </Td>
-                                            <Td className="font-medium text-slate-900">{row.patient_name}</Td>
-                                            <Td>{row.doctor_name}</Td>
-                                            <Td>
-                                                <div className="flex flex-col items-start gap-1">
-                                                    <Badge variant={row.status === 'booked' ? 'sky' : 'red'}>
-                                                        {row.status === 'booked' ? 'Booked' : 'Cancelled'}
-                                                    </Badge>
-                                                    {row.cancellation_reason && (
-                                                        <span className="text-xs text-slate-500">
-                                                            {row.cancellation_reason}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                            </Td>
-                                            <Td className="text-right whitespace-nowrap">
-                                                {row.status === 'booked' ? (
-                                                    <div className="inline-flex items-center gap-2">
-                                                        <Button
-                                                            variant="secondary"
-                                                            size="sm"
-                                                            onClick={() => setRescheduling(row)}
-                                                        >
-                                                            Reschedule
-                                                        </Button>
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            onClick={() => setCancelling(row)}
-                                                        >
-                                                            Cancel
-                                                        </Button>
-                                                    </div>
-                                                ) : (
-                                                    <span className="text-xs text-slate-400">—</span>
-                                                )}
-                                            </Td>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                            {meta && (
-                                <Pagination
-                                    meta={meta}
-                                    onPageChange={setPage}
-                                    onPerPageChange={(nextPerPage) => {
-                                        setPerPage(nextPerPage);
-                                        setPage(1);
-                                    }}
-                                />
-                            )}
-                        </Card>
-                    )}
+                    <AppointmentsDataView
+                        isPending={appointmentsQuery.isPending}
+                        isError={appointmentsQuery.isError}
+                        error={appointmentsQuery.error}
+                        refetch={() => void appointmentsQuery.refetch()}
+                        rows={rows}
+                        meta={meta}
+                        hasActiveFilters={hasActiveFilters}
+                        onClearFilters={clearFilters}
+                        onReschedule={(row) => setRescheduling(row)}
+                        onCancel={(row) => setCancelling(row)}
+                        onPageChange={setPage}
+                        onPerPageChange={(nextPerPage) => {
+                            setPerPage(nextPerPage);
+                            setPage(1);
+                        }}
+                    />
                 </div>
 
-                <BookAppointmentDialog
-                    open={bookOpen}
-                    onClose={() => setBookOpen(false)}
-                    doctors={doctors}
-                    patients={patients}
-                    todayDate={todayDate}
-                    maxBookingDate={maxBookingDate}
-                />
+                {bookOpen && (
+                    <BookAppointmentDialog
+                        open={bookOpen}
+                        onClose={() => setBookOpen(false)}
+                        doctors={doctors}
+                        patients={patients}
+                        todayDate={todayDate}
+                        maxBookingDate={maxBookingDate}
+                    />
+                )}
 
                 <RescheduleAppointmentDialog
+                    key={rescheduling?.id ?? 'none'}
                     appointment={rescheduling}
                     onClose={() => setRescheduling(null)}
                     todayDate={todayDate}
                     maxBookingDate={maxBookingDate}
                 />
 
-                <CancelAppointmentDialog appointment={cancelling} onClose={() => setCancelling(null)} />
+                <CancelAppointmentDialog
+                    key={cancelling?.id ?? 'none'}
+                    appointment={cancelling}
+                    onClose={() => setCancelling(null)}
+                />
             </AdminLayout>
         </>
     );
