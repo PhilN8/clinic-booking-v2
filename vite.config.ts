@@ -6,7 +6,7 @@ import laravel from 'laravel-vite-plugin';
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
     resolve: {
         alias: {
             '@': fileURLToPath(new URL('./resources/js', import.meta.url)),
@@ -37,11 +37,16 @@ export default defineConfig({
         ],
     },
     plugins: lazyPlugins(() => [
-        laravel({
-            input: ['resources/css/app.css', 'resources/js/app.tsx'],
-            refresh: false,
-            detectTls: false,
-        }),
+        // Tests run as a non-build Vite server; laravel-vite-plugin rejects that in CI.
+        ...(mode === 'test'
+            ? []
+            : [
+                  laravel({
+                      input: ['resources/css/app.css', 'resources/js/app.tsx'],
+                      refresh: false,
+                      detectTls: false,
+                  }),
+              ]),
         inertia(),
         react(),
         tailwindcss(),
@@ -51,4 +56,4 @@ export default defineConfig({
         host: 'localhost',
         watch: { ignored: ['**/storage/**'] },
     },
-});
+}));
