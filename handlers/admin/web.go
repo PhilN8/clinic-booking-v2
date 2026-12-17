@@ -96,3 +96,31 @@ func DoctorsList(r *web.Request) *web.Response {
 
 	return web.JSON(result)
 }
+
+func UsersList(r *web.Request) *web.Response {
+	if denied := authorize(r); denied != nil {
+		return denied
+	}
+
+	q := r.URL.Query()
+	page, err := parseOptionalPositiveInt(q.Get("page"), "page")
+	if err != nil {
+		return apierr.Fail(err)
+	}
+	perPage, err := parseOptionalPositiveInt(q.Get("per_page"), "per_page")
+	if err != nil {
+		return apierr.Fail(err)
+	}
+
+	result, err := actions.ListAdminUsers(r, actions.AdminUserFilter{
+		Query:   q.Get("q"),
+		Role:    q.Get("role"),
+		Page:    int(page),
+		PerPage: int(perPage),
+	})
+	if err != nil {
+		return apierr.Fail(err)
+	}
+
+	return web.JSON(result)
+}

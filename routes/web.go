@@ -47,7 +47,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/admin/data/doctors", admin.DoctorsList)
 		route.Post("/admin/data/doctors", admin.DoctorsStore)
 		route.Patch("/admin/data/doctors/{id}", admin.DoctorsUpdate)
-		route.Patch("/admin/users/{id}/role", clinicweb.AdminUserRoleUpdate)
+		route.Get("/admin/data/users", admin.UsersList)
+		route.Patch("/admin/data/users/{id}/role", admin.UsersUpdateRole)
 	})
 
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {

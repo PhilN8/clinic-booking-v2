@@ -2,7 +2,6 @@ package clinicweb
 
 import (
 	"net/http"
-	"strconv"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
@@ -163,29 +162,4 @@ func BookFollowUp(r *web.Request) *web.Response {
 
 	inertia.Flash(r, "success", "Follow-up booked for "+appt.AppointmentDate+" at "+appt.StartTime+".")
 	return web.Redirect("/doctor/schedule")
-}
-
-type userRoleForm struct {
-	Role string `json:"role"`
-}
-
-func AdminUserRoleUpdate(r *web.Request) *web.Response {
-	if err := auth.Authorize(r, policies.RequireAdmin()); err != nil {
-		return web.Fail(err)
-	}
-
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil || id <= 0 {
-		return web.Abort(http.StatusNotFound)
-	}
-	form, err := r.Bind[userRoleForm]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	if _, err := actions.UpdateUserRole(r, id, form.Role); err != nil {
-		return backWithError(r, err)
-	}
-
-	inertia.Flash(r, "success", "User role updated.")
-	return web.Back()
 }

@@ -287,8 +287,9 @@ func TestNonAdminsCannotReachAdminWeb(t *testing.T) {
 			client.PatchJSON("/admin/data/doctors/1", map[string]any{
 				"name": "Sneaky", "start_working_hour": "08:00", "end_working_hour": "16:00",
 			}).AssertStatus(http.StatusForbidden)
-			client.Patch("/admin/users/1/role", url.Values{
-				"role": {models.RoleAdmin},
+			client.GetJSON("/admin/data/users").AssertStatus(http.StatusForbidden)
+			client.PatchJSON("/admin/data/users/1/role", map[string]any{
+				"role": models.RoleAdmin,
 			}).AssertStatus(http.StatusForbidden)
 			client.PostJSON("/admin/data/appointments", map[string]any{
 				"doctor_id": 1, "patient_id": 1,

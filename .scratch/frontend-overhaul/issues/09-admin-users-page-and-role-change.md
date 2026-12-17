@@ -4,10 +4,10 @@
 
 **Blocked by:** 05 (Admin shell + overview dashboard), 06 (Admin appointments table — reuses table/dialog/pagination primitives)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Admin user list endpoint enforces admin authorization, supports name/email search, role filter, and pagination; role update validates roles
-- [ ] Users page has search, role filter, pagination, and loading/empty/error-retry states
-- [ ] Role change action shows clear pending/success/error feedback and refreshes the table
-- [ ] Superseded admin user-role Inertia route removed; Go feature tests retargeted/extended; frontend tests cover table/filter/role change
-- [ ] Work is committed on the branch as a focused commit with this ticket updated
+- [x] Admin user list endpoint enforces admin authorization, supports name/email search, role filter, and pagination; role update validates roles
+- [x] Users page has search, role filter, pagination, and loading/empty/error-retry states
+- [x] Role change action shows clear pending/success/error feedback and refreshes the table
+- [x] Superseded admin user-role Inertia route removed; Go feature tests retargeted/extended; frontend tests cover table/filter/role change
+- [x] Work is committed on the branch as a focused commit with this ticket updated
