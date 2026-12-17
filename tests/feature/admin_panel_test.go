@@ -280,19 +280,26 @@ func TestNonAdminsCannotReachAdminWeb(t *testing.T) {
 	runChecks := func(label string) {
 		t.Run(label, func(t *testing.T) {
 			client.Get("/admin").AssertStatus(http.StatusForbidden)
-			client.Post("/admin/doctors", url.Values{
-				"name": {"Sneaky"}, "email": {"sneaky@clinic.local"},
-				"start_working_hour": {"08:00"}, "end_working_hour": {"16:00"}, "create_user": {"true"},
+			client.PostJSON("/admin/data/doctors", map[string]any{
+				"name": "Sneaky", "email": "sneaky@clinic.local",
+				"start_working_hour": "08:00", "end_working_hour": "16:00", "create_user": true,
 			}).AssertStatus(http.StatusForbidden)
-			client.Patch("/admin/doctors/1", url.Values{
-				"name": {"Sneaky"}, "start_working_hour": {"08:00"}, "end_working_hour": {"16:00"},
+			client.PatchJSON("/admin/data/doctors/1", map[string]any{
+				"name": "Sneaky", "start_working_hour": "08:00", "end_working_hour": "16:00",
 			}).AssertStatus(http.StatusForbidden)
-			client.Patch("/admin/users/1/role", url.Values{
-				"role": {models.RoleAdmin},
+			client.GetJSON("/admin/data/users").AssertStatus(http.StatusForbidden)
+			client.PatchJSON("/admin/data/users/1/role", map[string]any{
+				"role": models.RoleAdmin,
 			}).AssertStatus(http.StatusForbidden)
-			client.Post("/admin/appointments", url.Values{
-				"doctor_id": {"1"}, "patient_id": {"1"},
-				"appointment_date": {"2026-12-23"}, "start_time": {"09:00"},
+			client.PostJSON("/admin/data/appointments", map[string]any{
+				"doctor_id": 1, "patient_id": 1,
+				"appointment_date": "2026-12-23", "start_time": "09:00",
+			}).AssertStatus(http.StatusForbidden)
+			client.PatchJSON("/admin/data/appointments/1/cancel", map[string]any{
+				"reason": "test",
+			}).AssertStatus(http.StatusForbidden)
+			client.PatchJSON("/admin/data/appointments/1/reschedule", map[string]any{
+				"new_appointment_date": "2026-12-23", "new_start_time": "10:00",
 			}).AssertStatus(http.StatusForbidden)
 		})
 	}
@@ -316,13 +323,19 @@ func TestNonAdminsCannotReachAdminWeb(t *testing.T) {
 func TestAdminWebDashboard(t *testing.T) {
 	client := tests.New(t)
 	client.Seed()
+	client.TravelTo(time.Date(2026, 12, 22, 8, 0, 0, 0, nairobiLoc(t)))
 
 	client.Post("/login", url.Values{
 		"email": {"admin@clinic.local"}, "password": {"password"},
 	}).AssertRedirect("/admin")
 
 	client.Get("/admin").AssertOK().
-		AssertInertia("Admin/Dashboard").
-		AssertProp("doctors.0.id", 1).
-		AssertProp("auth.user.role", "admin")
+		AssertInertia("Admin/Overview").
+		AssertProp("auth.user.role", "admin").
+		AssertProp("todayDate", "2026-12-22").
+		AssertProp("maxBookingDays", 30).
+		AssertProp("clinicTz", "Africa/Nairobi")
+	client.Get("/admin/appointments").AssertOK().AssertInertia("Admin/Appointments")
+	client.Get("/admin/doctors").AssertOK().AssertInertia("Admin/Doctors")
+	client.Get("/admin/users").AssertOK().AssertInertia("Admin/Users")
 }

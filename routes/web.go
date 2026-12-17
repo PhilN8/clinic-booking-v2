@@ -8,6 +8,9 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/admin"
+	admincancellations "app/handlers/admin/appointmentcancellations"
+	adminreschedules "app/handlers/admin/appointmentreschedules"
 	"app/handlers/clinicweb"
 	"app/handlers/openapi"
 	"app/handlers/registrations"
@@ -17,6 +20,7 @@ import (
 func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/", clinicweb.Index).Name("home")
 	route.Get("/doctors", clinicweb.Doctors)
+	route.Get("/doctors/{id}/availability", clinicweb.DoctorAvailability)
 	route.Get("/doctors/{id}", clinicweb.ShowDoctor)
 	route.Post("/appointments", clinicweb.Book)
 
@@ -31,11 +35,20 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Patch("/doctor/working-hours", clinicweb.UpdateWorkingHours)
 		route.Post("/doctor/appointments", clinicweb.BookFollowUp)
 
-		route.Get("/admin", clinicweb.AdminDashboard)
-		route.Post("/admin/doctors", clinicweb.AdminDoctorStore)
-		route.Patch("/admin/doctors/{id}", clinicweb.AdminDoctorUpdate)
-		route.Patch("/admin/users/{id}/role", clinicweb.AdminUserRoleUpdate)
-		route.Post("/admin/appointments", clinicweb.AdminBookAppointment)
+		route.Get("/admin", clinicweb.AdminOverview)
+		route.Get("/admin/appointments", clinicweb.AdminAppointmentsPage)
+		route.Get("/admin/doctors", clinicweb.AdminDoctorsPage)
+		route.Get("/admin/users", clinicweb.AdminUsersPage)
+		route.Get("/admin/data/overview", admin.OverviewIndex)
+		route.Get("/admin/data/appointments", admin.AppointmentsList)
+		route.Post("/admin/data/appointments", admin.AppointmentsStore)
+		route.Patch("/admin/data/appointments/{id}/reschedule", adminreschedules.Update)
+		route.Patch("/admin/data/appointments/{id}/cancel", admincancellations.Update)
+		route.Get("/admin/data/doctors", admin.DoctorsList)
+		route.Post("/admin/data/doctors", admin.DoctorsStore)
+		route.Patch("/admin/data/doctors/{id}", admin.DoctorsUpdate)
+		route.Get("/admin/data/users", admin.UsersList)
+		route.Patch("/admin/data/users/{id}/role", admin.UsersUpdateRole)
 	})
 
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {

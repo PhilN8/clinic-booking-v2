@@ -1,8 +1,14 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 
-import ClinicLayout from '../../layouts/ClinicLayout';
-import { type Appointment, type Doctor, type Patient } from '../../types/clinic';
+import { Badge } from '@/components/ui/Badge';
+import { Button, buttonClassName } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Field } from '@/components/ui/Field';
+import { Input } from '@/components/ui/Input';
+import ClinicLayout from '@/layouts/ClinicLayout';
+import { type Appointment, type Doctor, type Patient } from '@/types/clinic';
 
 interface MyAppointmentsProps {
     patient: Patient;
@@ -64,23 +70,17 @@ export default function MyAppointmentsPage({
         const isBooked = appt.status === 'booked';
 
         return (
-            <div key={appt.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+            <Card key={appt.id} className="p-5">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
-                        <div className="flex items-center gap-2.5">
-                            <span className="text-base font-semibold text-slate-900">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                            <span className="text-base font-semibold text-slate-900 tabular-nums">
                                 {appt.appointment_date} · {appt.start_time} – {appt.end_time}
                             </span>
                             {/* Cancelled badge avoids red so red stays reserved for errors/urgency. */}
-                            <span
-                                className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-                                    isBooked
-                                        ? 'border-sky-200 bg-sky-50 text-sky-800'
-                                        : 'border-slate-200 bg-slate-100 text-slate-600'
-                                }`}
-                            >
+                            <Badge variant={isBooked ? 'sky' : 'neutral'} className="capitalize">
                                 {appt.status}
-                            </span>
+                            </Badge>
                         </div>
                         <p className="mt-1 text-sm text-slate-600">
                             {doc ? doc.name : `Doctor #${appt.doctor_id}`}
@@ -92,93 +92,87 @@ export default function MyAppointmentsPage({
                     </div>
 
                     {canManage && isBooked && (
-                        <div className="flex items-center gap-2">
-                            <button
-                                type="button"
+                        <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                                variant="secondary"
+                                size="sm"
                                 onClick={() => {
                                     setCancellingId(null);
                                     setReschedulingId(reschedulingId === appt.id ? null : appt.id);
                                     setNewDate(appt.appointment_date);
                                     setNewTime(appt.start_time);
                                 }}
-                                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                             >
                                 Reschedule
-                            </button>
-                            <button
-                                type="button"
+                            </Button>
+                            <Button
+                                variant="secondary"
+                                size="sm"
+                                className="border-red-200 text-red-700 hover:bg-red-50 focus-visible:ring-red-200"
                                 onClick={() => {
                                     setReschedulingId(null);
                                     setCancellingId(cancellingId === appt.id ? null : appt.id);
                                     setCancelReason('');
                                 }}
-                                className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
                             >
                                 Cancel
-                            </button>
+                            </Button>
                         </div>
                     )}
                 </div>
 
                 {cancellingId === appt.id && (
                     <div className="mt-4 flex flex-wrap items-end gap-3 border-t border-slate-200 pt-4">
-                        <label className="grow text-sm">
-                            <span className="block text-xs font-medium text-slate-600">
-                                Cancellation reason (optional)
-                            </span>
-                            <input
-                                type="text"
-                                value={cancelReason}
-                                onChange={(e) => setCancelReason(e.target.value)}
-                                placeholder="e.g. Schedule conflict"
-                                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-sky-600 focus:outline-none"
-                            />
-                        </label>
-                        <button
-                            type="button"
-                            onClick={() => submitCancel(appt.id)}
-                            className="rounded-lg bg-red-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-red-700"
-                        >
-                            Confirm Cancel
-                        </button>
+                        <div className="min-w-0 grow">
+                            <Field label="Cancellation reason (optional)" htmlFor={`cancel-reason-${appt.id}`}>
+                                <Input
+                                    id={`cancel-reason-${appt.id}`}
+                                    type="text"
+                                    value={cancelReason}
+                                    onChange={(event) => setCancelReason(event.target.value)}
+                                    placeholder="e.g. Schedule conflict"
+                                />
+                            </Field>
+                        </div>
+                        <Button variant="danger" onClick={() => submitCancel(appt.id)}>
+                            Confirm cancel
+                        </Button>
                     </div>
                 )}
 
                 {reschedulingId === appt.id && (
                     <div className="mt-4 flex flex-wrap items-end gap-3 border-t border-slate-200 pt-4">
-                        <label className="text-sm">
-                            <span className="block text-xs font-medium text-slate-600">New Date</span>
-                            <input
-                                type="date"
-                                value={newDate}
-                                min={todayDate}
-                                max={maxBookingDate}
-                                onChange={(e) => setNewDate(e.target.value)}
-                                className="mt-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-sky-600 focus:outline-none"
-                            />
-                        </label>
-                        <label className="text-sm">
-                            <span className="block text-xs font-medium text-slate-600">
-                                New Start Time (24h, 30-min grid)
-                            </span>
-                            <input
-                                type="text"
-                                value={newTime}
-                                onChange={(e) => setNewTime(e.target.value)}
-                                placeholder="10:00"
-                                className="mt-1 w-32 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-sky-600 focus:outline-none"
-                            />
-                        </label>
-                        <button
-                            type="button"
-                            onClick={() => submitReschedule(appt.id)}
-                            className="rounded-lg bg-sky-700 px-4 py-1.5 text-sm font-medium text-white hover:bg-sky-800"
-                        >
-                            Confirm Reschedule
-                        </button>
+                        <div className="w-40">
+                            <Field label="New date" htmlFor={`reschedule-date-${appt.id}`}>
+                                <Input
+                                    id={`reschedule-date-${appt.id}`}
+                                    type="date"
+                                    value={newDate}
+                                    min={todayDate}
+                                    max={maxBookingDate}
+                                    onChange={(event) => setNewDate(event.target.value)}
+                                    className="tabular-nums"
+                                />
+                            </Field>
+                        </div>
+                        <div className="w-56">
+                            <Field label="New start time (24h, 30-min grid)" htmlFor={`reschedule-time-${appt.id}`}>
+                                <Input
+                                    id={`reschedule-time-${appt.id}`}
+                                    type="text"
+                                    value={newTime}
+                                    onChange={(event) => setNewTime(event.target.value)}
+                                    placeholder="10:00"
+                                    className="tabular-nums"
+                                />
+                            </Field>
+                        </div>
+                        <Button variant="primary" onClick={() => submitReschedule(appt.id)}>
+                            Confirm reschedule
+                        </Button>
                     </div>
                 )}
-            </div>
+            </Card>
         );
     };
 
@@ -188,29 +182,33 @@ export default function MyAppointmentsPage({
             <ClinicLayout clinicTz={clinicTz}>
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                     <div>
-                        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">My Appointments</h1>
+                        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">My appointments</h1>
                         <p className="mt-1 text-sm text-slate-600">
                             {patient.name} · {appointments.length} appointment(s) on record.
                         </p>
                     </div>
-                    <Link
-                        href="/"
-                        className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800"
-                    >
-                        Book New Slot
+                    <Link href="/" className={buttonClassName('primary')}>
+                        Book new slot
                     </Link>
                 </div>
 
                 <section>
                     <h2 className="mb-3 text-base font-semibold text-slate-900">Upcoming</h2>
                     {upcoming.length === 0 ? (
-                        <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
-                            No upcoming appointments.{' '}
-                            <Link href="/" className="font-medium text-sky-700 hover:underline">
-                                Browse doctors
-                            </Link>{' '}
-                            to book a 30-minute slot.
-                        </div>
+                        <EmptyState
+                            title="No upcoming appointments"
+                            description={
+                                <>
+                                    <Link
+                                        href="/"
+                                        className="rounded-sm font-medium text-sky-700 hover:underline focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none"
+                                    >
+                                        Browse doctors
+                                    </Link>{' '}
+                                    to book a 30-minute slot.
+                                </>
+                            }
+                        />
                     ) : (
                         <div className="space-y-4">{upcoming.map((appt) => renderAppointment(appt, true))}</div>
                     )}
@@ -219,9 +217,7 @@ export default function MyAppointmentsPage({
                 <section className="mt-8">
                     <h2 className="mb-3 text-base font-semibold text-slate-900">Past</h2>
                     {past.length === 0 ? (
-                        <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
-                            No past appointments.
-                        </div>
+                        <EmptyState title="No past appointments" />
                     ) : (
                         <div className="space-y-4">{past.map((appt) => renderAppointment(appt, false))}</div>
                     )}

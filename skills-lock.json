@@ -48,6 +48,14 @@
       "skillPath": "skills/engineering/to-tickets/SKILL.md",
       "source": "mattpocock/skills",
       "sourceType": "github"
+    },
+    "ui-craft": {
+      "commit": "7899ade2076bb3e2adbfc6be051f1f55c4ab6987",
+      "computedHash": "77d2028bd1944d77e539914a3f01871fe361f1fc04f6ce1f053b1123d1ceb58a",
+      "installMode": "copy",
+      "skillPath": "skills/ui-craft/SKILL.md",
+      "source": "educlopez/ui-craft",
+      "sourceType": "github"
     }
   },
   "version": 2
