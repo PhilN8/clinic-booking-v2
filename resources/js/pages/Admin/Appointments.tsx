@@ -16,6 +16,7 @@ import { Table, TableBody, TableHead, TableRow, Td, Th } from '@/components/ui/T
 import { useToast } from '@/components/ui/Toast';
 import AdminLayout from '@/layouts/AdminLayout';
 import { ApiError, api } from '@/lib/api';
+import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import {
     type AdminAppointmentRow,
     type Appointment,
@@ -506,7 +507,7 @@ export default function AdminAppointments({
     const dateToId = useId();
 
     const [searchInput, setSearchInput] = useState('');
-    const [debouncedQuery, setDebouncedQuery] = useState('');
+    const debouncedQuery = useDebouncedValue(searchInput.trim(), 150);
     const [status, setStatus] = useState('');
     const [selectedDoctorId, setSelectedDoctorId] = useState('');
     const [dateFrom, setDateFrom] = useState('');
@@ -519,12 +520,8 @@ export default function AdminAppointments({
     const [cancelling, setCancelling] = useState<AdminAppointmentRow | null>(null);
 
     useEffect(() => {
-        const timer = window.setTimeout(() => {
-            setDebouncedQuery(searchInput.trim());
-            setPage(1);
-        }, 150);
-        return () => window.clearTimeout(timer);
-    }, [searchInput]);
+        setPage(1);
+    }, [debouncedQuery]);
 
     const queryParams = {
         q: debouncedQuery,
@@ -558,7 +555,6 @@ export default function AdminAppointments({
 
     const clearFilters = () => {
         setSearchInput('');
-        setDebouncedQuery('');
         setStatus('');
         setSelectedDoctorId('');
         setDateFrom('');
@@ -593,37 +589,29 @@ export default function AdminAppointments({
                                 className="sm:col-span-2"
                             />
 
-                            <div>
-                                <label htmlFor={statusId} className="block text-xs font-medium text-slate-700">
-                                    Status
-                                </label>
-                                <select
+                            <Field label="Status" htmlFor={statusId}>
+                                <Select
                                     id={statusId}
                                     value={status}
                                     onChange={(event) => {
                                         setStatus(event.target.value);
                                         setPage(1);
                                     }}
-                                    className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-600 focus:ring-2 focus:ring-sky-200 focus:outline-none sm:min-h-10"
                                 >
                                     <option value="">All statuses</option>
                                     <option value="booked">Booked</option>
                                     <option value="cancelled">Cancelled</option>
-                                </select>
-                            </div>
+                                </Select>
+                            </Field>
 
-                            <div>
-                                <label htmlFor={doctorId} className="block text-xs font-medium text-slate-700">
-                                    Doctor
-                                </label>
-                                <select
+                            <Field label="Doctor" htmlFor={doctorId}>
+                                <Select
                                     id={doctorId}
                                     value={selectedDoctorId}
                                     onChange={(event) => {
                                         setSelectedDoctorId(event.target.value);
                                         setPage(1);
                                     }}
-                                    className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-600 focus:ring-2 focus:ring-sky-200 focus:outline-none sm:min-h-10"
                                 >
                                     <option value="">All doctors</option>
                                     {doctors.map((doctor) => (
@@ -631,14 +619,11 @@ export default function AdminAppointments({
                                             {doctor.name}
                                         </option>
                                     ))}
-                                </select>
-                            </div>
+                                </Select>
+                            </Field>
 
-                            <div>
-                                <label htmlFor={dateFromId} className="block text-xs font-medium text-slate-700">
-                                    From date
-                                </label>
-                                <input
+                            <Field label="From date" htmlFor={dateFromId}>
+                                <Input
                                     id={dateFromId}
                                     type="date"
                                     value={dateFrom}
@@ -646,15 +631,11 @@ export default function AdminAppointments({
                                         setDateFrom(event.target.value);
                                         setPage(1);
                                     }}
-                                    className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-600 focus:ring-2 focus:ring-sky-200 focus:outline-none sm:min-h-10"
                                 />
-                            </div>
+                            </Field>
 
-                            <div>
-                                <label htmlFor={dateToId} className="block text-xs font-medium text-slate-700">
-                                    To date
-                                </label>
-                                <input
+                            <Field label="To date" htmlFor={dateToId}>
+                                <Input
                                     id={dateToId}
                                     type="date"
                                     value={dateTo}
@@ -662,9 +643,8 @@ export default function AdminAppointments({
                                         setDateTo(event.target.value);
                                         setPage(1);
                                     }}
-                                    className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-600 focus:ring-2 focus:ring-sky-200 focus:outline-none sm:min-h-10"
                                 />
-                            </div>
+                            </Field>
                         </div>
 
                         {hasActiveFilters && (

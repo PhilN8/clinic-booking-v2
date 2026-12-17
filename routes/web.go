@@ -9,6 +9,8 @@ import (
 	"go.laravel.com/web"
 
 	"app/handlers/admin"
+	admincancellations "app/handlers/admin/appointmentcancellations"
+	adminreschedules "app/handlers/admin/appointmentreschedules"
 	"app/handlers/clinicweb"
 	"app/handlers/openapi"
 	"app/handlers/registrations"
@@ -39,9 +41,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/admin/users", clinicweb.AdminUsersPage)
 		route.Get("/admin/data/overview", admin.OverviewIndex)
 		route.Get("/admin/data/appointments", admin.AppointmentsList)
-		route.Post("/admin/data/appointments", admin.AppointmentsBook)
-		route.Patch("/admin/data/appointments/{id}/reschedule", admin.AppointmentsReschedule)
-		route.Patch("/admin/data/appointments/{id}/cancel", admin.AppointmentsCancel)
+		route.Post("/admin/data/appointments", admin.AppointmentsStore)
+		route.Patch("/admin/data/appointments/{id}/reschedule", adminreschedules.Update)
+		route.Patch("/admin/data/appointments/{id}/cancel", admincancellations.Update)
 		route.Get("/admin/data/doctors", admin.DoctorsList)
 		route.Post("/admin/data/doctors", admin.DoctorsStore)
 		route.Patch("/admin/data/doctors/{id}", admin.DoctorsUpdate)

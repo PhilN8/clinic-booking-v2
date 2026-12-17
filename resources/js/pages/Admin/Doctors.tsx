@@ -16,6 +16,7 @@ import { Table, TableBody, TableHead, TableRow, Td, Th } from '@/components/ui/T
 import { useToast } from '@/components/ui/Toast';
 import AdminLayout from '@/layouts/AdminLayout';
 import { ApiError, api } from '@/lib/api';
+import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import { type Doctor, type PaginatedResponse } from '@/types/clinic';
 
 interface AdminDoctorsProps {
@@ -71,8 +72,14 @@ function mapDoctorApiError(
         } else {
             fieldErrors.end_working_hour = error.message;
         }
-    } else if (error.code === 'USER_EMAIL_TAKEN') {
+    } else if (error.code === 'USER_EMAIL_TAKEN' || error.code === 'INVALID_ROLE') {
         fieldErrors.email = error.message;
+    } else if (error.code === 'INVALID_REQUEST') {
+        if (error.message.includes('name')) {
+            fieldErrors.name = error.message;
+        } else if (error.message.includes('email')) {
+            fieldErrors.email = error.message;
+        }
     }
     return { formError: error.message, fieldErrors };
 }
@@ -393,19 +400,15 @@ function EditDoctorDialog({ doctor, onClose }: { doctor: Doctor | null; onClose:
 
 export default function AdminDoctors({ clinicTz }: AdminDoctorsProps) {
     const [searchInput, setSearchInput] = useState('');
-    const [debouncedQuery, setDebouncedQuery] = useState('');
+    const debouncedQuery = useDebouncedValue(searchInput.trim(), 150);
     const [page, setPage] = useState(1);
     const [perPage, setPerPage] = useState(10);
     const [createOpen, setCreateOpen] = useState(false);
     const [editing, setEditing] = useState<Doctor | null>(null);
 
     useEffect(() => {
-        const timer = window.setTimeout(() => {
-            setDebouncedQuery(searchInput.trim());
-            setPage(1);
-        }, 150);
-        return () => window.clearTimeout(timer);
-    }, [searchInput]);
+        setPage(1);
+    }, [debouncedQuery]);
 
     const doctorsQuery = useQuery({
         queryKey: ['admin', 'doctors', { q: debouncedQuery, page, per_page: perPage }],
@@ -476,7 +479,6 @@ export default function AdminDoctors({ clinicTz }: AdminDoctorsProps) {
                                         size="sm"
                                         onClick={() => {
                                             setSearchInput('');
-                                            setDebouncedQuery('');
                                             setPage(1);
                                         }}
                                     >
