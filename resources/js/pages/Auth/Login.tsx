@@ -87,13 +87,13 @@ export default function Login({ demoPatient }: LoginProps) {
                             />
                         </Field>
 
-                        <label htmlFor="remember" className="flex items-center gap-2.5 text-sm text-slate-700">
+                        <label htmlFor="remember" className="flex min-h-11 items-center gap-2.5 text-sm text-slate-700">
                             <input
                                 id="remember"
                                 type="checkbox"
                                 checked={form.data.remember}
                                 onChange={(event) => form.setData('remember', event.target.checked)}
-                                className="h-4 w-4 rounded border-slate-300 text-sky-700 focus:ring-2 focus:ring-sky-200"
+                                className="h-4 w-4 rounded border-slate-300 text-sky-700 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none"
                             />
                             <span>Remember me</span>
                         </label>
@@ -105,7 +105,10 @@ export default function Login({ demoPatient }: LoginProps) {
 
                     <p className="mt-4 text-center text-sm text-slate-600">
                         Don&apos;t have an account?{' '}
-                        <Link href="/register" className="font-medium text-sky-700 hover:text-sky-800">
+                        <Link
+                            href="/register"
+                            className="rounded-sm font-medium text-sky-700 hover:text-sky-800 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none"
+                        >
                             Register as a patient
                         </Link>
                     </p>

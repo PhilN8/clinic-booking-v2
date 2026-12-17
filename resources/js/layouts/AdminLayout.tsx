@@ -1,5 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
 import { type AuthUser } from '@/types/clinic';
 
@@ -44,6 +44,17 @@ export default function AdminLayout({ title, clinicTz, description, actions, chi
         router.post('/logout');
     };
 
+    useEffect(() => {
+        if (!menuOpen) return;
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setMenuOpen(false);
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [menuOpen]);
+
     return (
         <div className="min-h-screen bg-slate-50 text-slate-900">
             <header className="sticky top-0 z-20 border-b border-slate-200 bg-white">
@@ -58,7 +69,10 @@ export default function AdminLayout({ title, clinicTz, description, actions, chi
                         >
                             {menuOpen ? 'Close' : 'Menu'}
                         </button>
-                        <Link href="/admin" className="flex items-baseline gap-2 text-slate-900">
+                        <Link
+                            href="/admin"
+                            className="flex items-baseline gap-2 rounded-sm text-slate-900 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none"
+                        >
                             <span className="text-base font-semibold tracking-tight">Clinic Booking</span>
                             <span className="text-xs font-medium tracking-wide text-slate-400 uppercase">Admin</span>
                         </Link>
@@ -72,7 +86,7 @@ export default function AdminLayout({ title, clinicTz, description, actions, chi
                         )}
                         <Link
                             href="/"
-                            className="hidden text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 sm:inline"
+                            className="hidden rounded-sm text-sm font-medium text-slate-600 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none sm:inline"
                         >
                             View site
                         </Link>

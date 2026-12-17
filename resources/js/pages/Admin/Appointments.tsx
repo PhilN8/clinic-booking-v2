@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { ErrorState } from '@/components/ui/ErrorState';
+import { ErrorState, FormError } from '@/components/ui/ErrorState';
 import { Field } from '@/components/ui/Field';
 import { Input, Select } from '@/components/ui/Input';
 import { Pagination } from '@/components/ui/Pagination';
@@ -195,14 +195,7 @@ function BookAppointmentDialog({
             description="Schedule an appointment within the 30-day admin booking window."
         >
             <form onSubmit={handleSubmit} className="space-y-4">
-                {formError && (
-                    <div
-                        role="alert"
-                        className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
-                    >
-                        {formError}
-                    </div>
-                )}
+                {formError && <FormError>{formError}</FormError>}
 
                 <Field label="Doctor" htmlFor={doctorFieldId}>
                     <Select
@@ -353,14 +346,7 @@ function RescheduleAppointmentDialog({
             }
         >
             <form onSubmit={handleSubmit} className="space-y-4">
-                {formError && (
-                    <div
-                        role="alert"
-                        className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
-                    >
-                        {formError}
-                    </div>
-                )}
+                {formError && <FormError>{formError}</FormError>}
 
                 <Field label="New date" htmlFor={dateFieldId}>
                     <Input
@@ -462,14 +448,7 @@ function CancelAppointmentDialog({
             }
         >
             <form onSubmit={handleSubmit} className="space-y-4">
-                {formError && (
-                    <div
-                        role="alert"
-                        className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
-                    >
-                        {formError}
-                    </div>
-                )}
+                {formError && <FormError>{formError}</FormError>}
 
                 <Field label="Reason (optional)" htmlFor={reasonFieldId}>
                     <Input

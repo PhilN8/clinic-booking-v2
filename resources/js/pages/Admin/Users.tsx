@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { ErrorState } from '@/components/ui/ErrorState';
+import { ErrorState, FormError } from '@/components/ui/ErrorState';
 import { Field } from '@/components/ui/Field';
 import { Select } from '@/components/ui/Input';
 import { Pagination } from '@/components/ui/Pagination';
@@ -86,14 +86,7 @@ function ChangeRoleDialog({ user, onClose }: { user: ManagedUser | null; onClose
             description={user ? `Update access for ${user.name} (${user.email}).` : undefined}
         >
             <form onSubmit={handleSubmit} className="space-y-4">
-                {formError && (
-                    <div
-                        role="alert"
-                        className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
-                    >
-                        {formError}
-                    </div>
-                )}
+                {formError && <FormError>{formError}</FormError>}
 
                 <Field
                     label="New role"

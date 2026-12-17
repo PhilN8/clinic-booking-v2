@@ -124,7 +124,7 @@ describe('guest booking flow', () => {
         await user.click(await screen.findByRole('button', { name: '09:00 – 09:30' }));
         expect(screen.getByRole('heading', { name: 'Your details' })).toBeTruthy();
 
-        await user.type(screen.getByLabelText('Your Full Name'), 'Samuel Kiprop');
+        await user.type(screen.getByLabelText('Your full name'), 'Samuel Kiprop');
         await user.type(screen.getByLabelText('Email address'), 'samuel@example.com');
         await user.click(screen.getByRole('button', { name: 'Continue to review' }));
 
@@ -174,7 +174,7 @@ describe('guest booking flow', () => {
         expect(screen.getByText('Enter your full name.')).toBeTruthy();
         expect(screen.getByText('Provide an email address or a phone number (at least one).')).toBeTruthy();
 
-        await user.type(screen.getByLabelText('Your Full Name'), 'Samuel Kiprop');
+        await user.type(screen.getByLabelText('Your full name'), 'Samuel Kiprop');
         await user.type(screen.getByLabelText('Email address'), 'not-an-email');
         await user.click(screen.getByRole('button', { name: 'Continue to review' }));
 
@@ -206,7 +206,7 @@ describe('guest booking flow', () => {
         const { user } = await renderDoctor();
 
         await user.click(await screen.findByRole('button', { name: '09:00 – 09:30' }));
-        await user.type(screen.getByLabelText('Your Full Name'), 'Phone Guest');
+        await user.type(screen.getByLabelText('Your full name'), 'Phone Guest');
         await user.type(screen.getByLabelText('Phone number'), '0712345678');
         await user.click(screen.getByRole('button', { name: 'Continue to review' }));
 
@@ -238,7 +238,7 @@ describe('guest booking flow', () => {
         const { user } = await renderDoctor();
 
         await user.click(await screen.findByRole('button', { name: '09:00 – 09:30' }));
-        await user.type(screen.getByLabelText('Your Full Name'), 'Pending Guest');
+        await user.type(screen.getByLabelText('Your full name'), 'Pending Guest');
         await user.type(screen.getByLabelText('Phone number'), '0712345678');
         await user.click(screen.getByRole('button', { name: 'Continue to review' }));
         await user.click(screen.getByRole('button', { name: 'Confirm booking' }));
@@ -291,14 +291,14 @@ describe('guest booking flow', () => {
         const { user } = await renderDoctor();
 
         await user.click(await screen.findByRole('button', { name: '09:00 – 09:30' }));
-        await user.type(screen.getByLabelText('Your Full Name'), 'Server Error Guest');
+        await user.type(screen.getByLabelText('Your full name'), 'Server Error Guest');
         await user.type(screen.getByLabelText('Email address'), 'taken@example.com');
         await user.click(screen.getByRole('button', { name: 'Continue to review' }));
         await user.click(screen.getByRole('button', { name: 'Confirm booking' }));
 
         expect(await screen.findByRole('heading', { name: 'Your details' })).toBeTruthy();
         expect(screen.getByText('The patient email has already been taken.')).toBeTruthy();
-        expect((screen.getByLabelText('Your Full Name') as HTMLInputElement).value).toBe('Server Error Guest');
+        expect((screen.getByLabelText('Your full name') as HTMLInputElement).value).toBe('Server Error Guest');
         expect((screen.getByLabelText('Email address') as HTMLInputElement).value).toBe('taken@example.com');
     });
 
@@ -319,7 +319,7 @@ describe('guest booking flow', () => {
         const { user } = await renderDoctor();
 
         await user.click(await screen.findByRole('button', { name: '09:00 – 09:30' }));
-        await user.type(screen.getByLabelText('Your Full Name'), 'Conflict Guest');
+        await user.type(screen.getByLabelText('Your full name'), 'Conflict Guest');
         await user.type(screen.getByLabelText('Phone number'), '0712345678');
         await user.click(screen.getByRole('button', { name: 'Continue to review' }));
         await user.click(screen.getByRole('button', { name: 'Confirm booking' }));
@@ -366,7 +366,7 @@ describe('signed-in patient booking', () => {
         expect(screen.getByRole('heading', { name: 'Review & confirm' })).toBeTruthy();
         expect(screen.getByText('Booking under your account')).toBeTruthy();
         expect(screen.getByText('Alice Muthoni · patient@clinic.local')).toBeTruthy();
-        expect(screen.queryByLabelText('Your Full Name')).toBeNull();
+        expect(screen.queryByLabelText('Your full name')).toBeNull();
 
         await user.click(screen.getByRole('button', { name: 'Confirm booking' }));
         expect(await screen.findByRole('heading', { name: 'Booking confirmed' })).toBeTruthy();

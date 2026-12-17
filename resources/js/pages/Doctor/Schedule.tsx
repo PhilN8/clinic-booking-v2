@@ -133,7 +133,7 @@ export default function SchedulePage({
                             <Button
                                 variant="secondary"
                                 size="sm"
-                                className="border-red-200 text-red-700 hover:bg-red-50"
+                                className="border-red-200 text-red-700 hover:bg-red-50 focus-visible:ring-red-200"
                                 onClick={() => {
                                     setReschedulingId(null);
                                     setCancellingId(cancellingId === appt.id ? null : appt.id);

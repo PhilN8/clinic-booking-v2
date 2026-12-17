@@ -1,7 +1,7 @@
 import { type InputHTMLAttributes, type SelectHTMLAttributes, forwardRef } from 'react';
 
 const controlBaseClassName =
-    'mt-1 min-h-11 w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-600 focus:ring-2 focus:ring-sky-200 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500 sm:min-h-10';
+    'mt-1 min-h-11 w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-600 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none disabled:bg-slate-50 disabled:text-slate-500 sm:min-h-10';
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
     invalid?: boolean;

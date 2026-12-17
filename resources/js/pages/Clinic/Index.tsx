@@ -55,7 +55,7 @@ export default function Index({ doctors, todayDate, clinicTz }: IndexProps) {
             <Head title="Doctors — Clinic Booking" />
             <ClinicLayout clinicTz={clinicTz}>
                 <div className="mb-6">
-                    <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Clinic Doctors</h1>
+                    <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Clinic doctors</h1>
                     <p className="mt-1 text-sm text-slate-600">
                         Select a doctor to view open 30-minute slots. Appointments require at least 1 hour advance
                         notice.
@@ -74,7 +74,7 @@ export default function Index({ doctors, todayDate, clinicTz }: IndexProps) {
                             placeholder="Search by name"
                             value={query}
                             onChange={(event) => updateQuery(event.target.value)}
-                            className="min-h-11 w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-20 pl-3.5 text-sm text-slate-900 placeholder:text-slate-500 focus:border-sky-600 focus:ring-2 focus:ring-sky-100 focus:outline-none [&::-webkit-search-cancel-button]:appearance-none"
+                            className="min-h-11 w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-20 pl-3.5 text-sm text-slate-900 placeholder:text-slate-500 focus:border-sky-600 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none [&::-webkit-search-cancel-button]:appearance-none"
                         />
                         {query.length > 0 && (
                             <button
@@ -132,7 +132,7 @@ export default function Index({ doctors, todayDate, clinicTz }: IndexProps) {
                                         href={`/doctors/${doc.id}?date=${todayDate}`}
                                         className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 transition-colors duration-150 hover:border-slate-400 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 focus-visible:outline-none"
                                     >
-                                        View Availability
+                                        View availability
                                     </Link>
                                 </div>
                             </div>

@@ -95,7 +95,10 @@ export default function Register() {
 
                     <p className="mt-4 text-center text-sm text-slate-600">
                         Already have an account?{' '}
-                        <Link href="/login" className="font-medium text-sky-700 hover:text-sky-800">
+                        <Link
+                            href="/login"
+                            className="rounded-sm font-medium text-sky-700 hover:text-sky-800 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none"
+                        >
                             Log in
                         </Link>
                     </p>

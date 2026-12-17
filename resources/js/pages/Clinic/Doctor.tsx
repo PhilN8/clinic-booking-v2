@@ -46,13 +46,13 @@ interface BookingConfirmation {
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const inputClassName =
-    'min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-600 focus:ring-2 focus:ring-sky-100 focus:outline-none';
+    'min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-600 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none';
 const inputErrorClassName =
-    'min-h-11 w-full rounded-lg border border-red-400 bg-white px-3 py-2 text-sm text-slate-900 focus:border-red-500 focus:ring-2 focus:ring-red-100 focus:outline-none';
+    'min-h-11 w-full rounded-lg border border-red-400 bg-white px-3 py-2 text-sm text-slate-900 focus:border-red-500 focus-visible:ring-2 focus-visible:ring-red-200 focus-visible:outline-none';
 const secondaryButtonClassName =
-    'min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:ring-2 focus:ring-sky-200 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50';
+    'inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors duration-150 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50';
 const primaryButtonClassName =
-    'min-h-11 rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-sky-800 focus:ring-2 focus:ring-sky-200 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50';
+    'inline-flex min-h-11 items-center justify-center rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-medium text-white transition-colors duration-150 hover:bg-sky-800 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50';
 
 function validateGuestDetails(name: string, email: string, phone: string): BookingFieldErrors {
     const errors: BookingFieldErrors = {};
@@ -272,8 +272,11 @@ export default function DoctorPage({ doctor, date, todayDate, maxBookingDays, ma
             <ClinicLayout clinicTz={clinicTz}>
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                     <div>
-                        <Link href="/doctors" className="text-sm font-medium text-slate-600 hover:text-slate-900">
-                            &larr; All Doctors
+                        <Link
+                            href="/doctors"
+                            className="rounded-sm text-sm font-medium text-slate-600 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none"
+                        >
+                            &larr; All doctors
                         </Link>
                         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">{doctor.name}</h1>
                         <p className="mt-1 text-sm text-slate-600">
@@ -282,14 +285,14 @@ export default function DoctorPage({ doctor, date, todayDate, maxBookingDays, ma
                     </div>
 
                     <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-                        <span>Appointment Date</span>
+                        <span>Appointment date</span>
                         <input
                             type="date"
                             value={selectedDate}
                             min={todayDate}
                             max={maxBookingDate}
                             onChange={(e) => handleDateChange(e.target.value)}
-                            className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-600 focus:ring-2 focus:ring-sky-100 focus:outline-none"
+                            className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-600 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none"
                         />
                     </label>
                 </div>
@@ -301,11 +304,17 @@ export default function DoctorPage({ doctor, date, todayDate, maxBookingDays, ma
                         {!authUser && (
                             <>
                                 Patient accounts can book up to 30 days ahead and manage appointments online.{' '}
-                                <Link href="/register" className="font-medium text-sky-700 hover:text-sky-800">
+                                <Link
+                                    href="/register"
+                                    className="rounded-sm font-medium text-sky-700 hover:text-sky-800 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none"
+                                >
                                     Register
                                 </Link>{' '}
                                 or{' '}
-                                <Link href="/login" className="font-medium text-sky-700 hover:text-sky-800">
+                                <Link
+                                    href="/login"
+                                    className="rounded-sm font-medium text-sky-700 hover:text-sky-800 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none"
+                                >
                                     log in
                                 </Link>
                                 .
@@ -342,7 +351,7 @@ export default function DoctorPage({ doctor, date, todayDate, maxBookingDays, ma
                                     type="button"
                                     onClick={() => void availabilityQuery.refetch()}
                                     disabled={availabilityQuery.isFetching}
-                                    className="mt-3 min-h-11 rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-800 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                    className="mt-3 min-h-11 rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-800 transition-colors duration-150 hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-red-200 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     {availabilityQuery.isFetching ? 'Retrying…' : 'Retry'}
                                 </button>
@@ -365,7 +374,7 @@ export default function DoctorPage({ doctor, date, todayDate, maxBookingDays, ma
                                             type="button"
                                             onClick={() => handleSelectSlot(slot)}
                                             aria-pressed={isSelected}
-                                            className={`min-h-11 rounded-lg border px-3 py-2.5 text-center text-sm font-medium transition focus:ring-2 focus:ring-sky-200 focus:outline-none ${
+                                            className={`min-h-11 rounded-lg border px-3 py-2.5 text-center text-sm font-medium transition-colors duration-150 hover:border-slate-400 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none ${
                                                 isSelected
                                                     ? 'border-sky-600 bg-sky-50 text-sky-900 ring-1 ring-sky-600'
                                                     : 'border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50'
@@ -384,7 +393,7 @@ export default function DoctorPage({ doctor, date, todayDate, maxBookingDays, ma
                             aria-labelledby="booking-summary-heading"
                             className="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:sticky lg:top-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start"
                         >
-                            <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">{stepLabel}</p>
+                            <p className="text-xs font-medium text-slate-500">{stepLabel}</p>
                             <h2 id="booking-summary-heading" className="mt-1 text-base font-semibold text-slate-900">
                                 Booking summary
                             </h2>
@@ -419,9 +428,7 @@ export default function DoctorPage({ doctor, date, todayDate, maxBookingDays, ma
                             className="min-w-0 rounded-xl border border-sky-200 bg-sky-50 p-6 shadow-xs lg:col-span-2 lg:col-start-1 lg:row-start-2"
                         >
                             <div role="status" aria-live="polite">
-                                <p className="text-xs font-medium tracking-wide text-sky-700 uppercase">
-                                    Appointment booked
-                                </p>
+                                <p className="text-xs font-semibold text-sky-800">Appointment booked</p>
                                 <h2
                                     id="booking-confirmation-heading"
                                     className="mt-1 text-lg font-semibold text-slate-900"
@@ -470,9 +477,7 @@ export default function DoctorPage({ doctor, date, todayDate, maxBookingDays, ma
                         >
                             {!isPatient && step === 'details' ? (
                                 <>
-                                    <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
-                                        {stepLabel}
-                                    </p>
+                                    <p className="text-xs font-medium text-slate-500">{stepLabel}</p>
                                     <h2 id="booking-flow-heading" className="mt-1 text-lg font-semibold text-slate-900">
                                         Your details
                                     </h2>
@@ -490,7 +495,7 @@ export default function DoctorPage({ doctor, date, todayDate, maxBookingDays, ma
                                                 htmlFor="patient_name"
                                                 className="block text-sm font-medium text-slate-700"
                                             >
-                                                Your Full Name
+                                                Your full name
                                             </label>
                                             <input
                                                 id="patient_name"
@@ -621,9 +626,7 @@ export default function DoctorPage({ doctor, date, todayDate, maxBookingDays, ma
                                 </>
                             ) : (
                                 <>
-                                    <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">
-                                        {stepLabel}
-                                    </p>
+                                    <p className="text-xs font-medium text-slate-500">{stepLabel}</p>
                                     <h2 id="booking-flow-heading" className="mt-1 text-lg font-semibold text-slate-900">
                                         Review &amp; confirm
                                     </h2>

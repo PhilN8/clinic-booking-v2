@@ -1,3 +1,5 @@
+import { type ReactNode } from 'react';
+
 import { Button } from './Button';
 
 interface ErrorStateProps {
@@ -20,6 +22,17 @@ export function ErrorState({ title = 'Unable to load data', message, onRetry }: 
                     </Button>
                 )}
             </div>
+        </div>
+    );
+}
+
+export function FormError({ children }: { children: ReactNode }) {
+    return (
+        <div
+            role="alert"
+            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
+        >
+            {children}
         </div>
     );
 }

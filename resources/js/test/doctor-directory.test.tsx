@@ -46,7 +46,7 @@ describe('doctor directory', () => {
     it('lists every doctor when there is no search query', () => {
         renderIndex();
 
-        expect(screen.getByRole('heading', { name: 'Clinic Doctors' })).toBeTruthy();
+        expect(screen.getByRole('heading', { name: 'Clinic doctors' })).toBeTruthy();
         expect(screen.getByText('Dr. Alice Nguyen')).toBeTruthy();
         expect(screen.getByText('Dr. Bob Carter')).toBeTruthy();
         expect(screen.getByText('Dr. Carmen Ortiz')).toBeTruthy();

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Dialog } from '@/components/ui/Dialog';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { ErrorState } from '@/components/ui/ErrorState';
+import { ErrorState, FormError } from '@/components/ui/ErrorState';
 import { Field } from '@/components/ui/Field';
 import { Input } from '@/components/ui/Input';
 import { Pagination } from '@/components/ui/Pagination';
@@ -174,14 +174,7 @@ function CreateDoctorDialog({ open, onClose }: { open: boolean; onClose: () => v
             description="Create a clinic doctor profile and optional login."
         >
             <form onSubmit={handleSubmit} className="space-y-4">
-                {formError && (
-                    <div
-                        role="alert"
-                        className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
-                    >
-                        {formError}
-                    </div>
-                )}
+                {formError && <FormError>{formError}</FormError>}
 
                 <Field label="Name" htmlFor={nameId} error={fieldErrors.name}>
                     <Input
@@ -238,13 +231,13 @@ function CreateDoctorDialog({ open, onClose }: { open: boolean; onClose: () => v
                     </Field>
                 </div>
 
-                <label htmlFor={createUserId} className="flex items-center gap-2.5 text-sm text-slate-700">
+                <label htmlFor={createUserId} className="flex min-h-11 items-center gap-2.5 text-sm text-slate-700">
                     <input
                         id={createUserId}
                         type="checkbox"
                         checked={createUser}
                         onChange={(event) => setCreateUser(event.target.checked)}
-                        className="h-4 w-4 rounded border-slate-300 text-sky-700 focus:ring-sky-200"
+                        className="h-4 w-4 rounded border-slate-300 text-sky-700 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none"
                     />
                     <span>Create user account</span>
                 </label>
@@ -344,14 +337,7 @@ function EditDoctorDialog({ doctor, onClose }: { doctor: Doctor | null; onClose:
             description={doctor ? `Update profile and working hours for ${doctor.name}.` : undefined}
         >
             <form onSubmit={handleSubmit} className="space-y-4">
-                {formError && (
-                    <div
-                        role="alert"
-                        className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
-                    >
-                        {formError}
-                    </div>
-                )}
+                {formError && <FormError>{formError}</FormError>}
 
                 <Field label="Name" htmlFor={nameId} error={fieldErrors.name}>
                     <Input

@@ -1,5 +1,7 @@
 import { useId } from 'react';
 
+import { CloseIcon } from './Icon';
+
 interface SearchInputProps {
     label: string;
     value: string;
@@ -35,16 +37,16 @@ export function SearchInput({ label, value, onChange, placeholder = 'Search...',
                     value={value}
                     onChange={(event) => onChange(event.target.value)}
                     placeholder={placeholder}
-                    className="min-h-11 w-full rounded-lg border border-slate-300 bg-white py-2 pr-9 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-600 focus:ring-2 focus:ring-sky-200 focus:outline-none sm:min-h-10"
+                    className="min-h-11 w-full rounded-lg border border-slate-300 bg-white py-2 pr-12 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-600 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none sm:min-h-10"
                 />
                 {value && (
                     <button
                         type="button"
                         onClick={() => onChange('')}
                         aria-label={`Clear ${label.toLowerCase()}`}
-                        className="absolute top-1/2 right-2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none"
+                        className="absolute top-1/2 right-0 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none"
                     >
-                        <span aria-hidden="true">×</span>
+                        <CloseIcon className="h-4 w-4" />
                     </button>
                 )}
             </div>

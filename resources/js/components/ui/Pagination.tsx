@@ -33,7 +33,7 @@ export function Pagination({ meta, onPageChange, onPerPageChange, perPageOptions
                         id={perPageId}
                         value={meta.per_page}
                         onChange={(event) => onPerPageChange(Number(event.target.value))}
-                        className="min-h-11 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-900 tabular-nums focus:border-sky-600 focus:ring-2 focus:ring-sky-200 focus:outline-none sm:min-h-8"
+                        className="min-h-11 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-900 tabular-nums focus:border-sky-600 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none sm:min-h-8"
                     >
                         {perPageOptions.map((option) => (
                             <option key={option} value={option}>

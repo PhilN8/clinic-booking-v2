@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { useQuery } from '@tanstack/react-query';
 
+import { ErrorState } from '@/components/ui/ErrorState';
 import AdminLayout from '@/layouts/AdminLayout';
 import { api } from '@/lib/api';
 import { type AdminOverviewData, type AdminTrendPoint } from '@/types/clinic';
@@ -319,20 +320,11 @@ export default function AdminOverview({ clinicTz }: OverviewProps) {
                 {overviewQuery.isPending ? (
                     <OverviewSkeleton />
                 ) : overviewQuery.isError ? (
-                    <div
-                        role="alert"
-                        className="rounded-xl border border-red-200 bg-red-50 px-4 py-4 text-sm text-red-800"
-                    >
-                        <p>{overviewError}</p>
-                        <button
-                            type="button"
-                            onClick={() => void overviewQuery.refetch()}
-                            disabled={overviewQuery.isFetching}
-                            className="mt-3 min-h-11 rounded-lg border border-red-300 bg-white px-4 py-2 font-medium text-red-800 transition-colors hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-red-200 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                            {overviewQuery.isFetching ? 'Retrying…' : 'Retry'}
-                        </button>
-                    </div>
+                    <ErrorState
+                        title="Could not load overview"
+                        message={overviewError}
+                        onRetry={() => void overviewQuery.refetch()}
+                    />
                 ) : (
                     <OverviewContent data={overviewQuery.data} />
                 )}

@@ -1,5 +1,7 @@
 import { type ReactNode, createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 
+import { CloseIcon } from './Icon';
+
 export type ToastVariant = 'success' | 'error';
 
 export interface ToastItem {
@@ -56,7 +58,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <div
                 aria-live="polite"
                 aria-label="Notifications"
-                className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-full max-w-sm flex-col gap-2"
+                className="pointer-events-none fixed right-4 bottom-4 left-4 z-50 flex flex-col gap-2 sm:left-auto sm:w-full sm:max-w-sm"
             >
                 {toasts.map((item) => (
                     <div
@@ -73,9 +75,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                             type="button"
                             onClick={() => dismiss(item.id)}
                             aria-label="Dismiss notification"
-                            className="rounded-md px-1.5 py-0.5 text-xs text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none"
+                            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none sm:min-h-8 sm:min-w-8"
                         >
-                            ×
+                            <CloseIcon className="h-4 w-4" />
                         </button>
                     </div>
                 ))}

@@ -1,5 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
 import { Badge } from '@/components/ui/Badge';
 import { Button, buttonClassName } from '@/components/ui/Button';
@@ -40,6 +40,17 @@ export default function ClinicLayout({
     const [mobileOpen, setMobileOpen] = useState(false);
 
     const pathname = page.url.split('?')[0].split('#')[0];
+
+    useEffect(() => {
+        if (!mobileOpen) return;
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setMobileOpen(false);
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [mobileOpen]);
 
     const flash = page.flash as Record<string, unknown> | undefined;
     const successMsg = typeof flash?.success === 'string' ? flash.success : null;
@@ -109,7 +120,7 @@ export default function ClinicLayout({
                     <select
                         value={activePatientId}
                         onChange={(event) => onPatientChange(Number(event.target.value))}
-                        className="min-h-11 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-900 focus:border-sky-600 focus:ring-2 focus:ring-sky-200 focus:outline-none sm:min-h-9"
+                        className="min-h-11 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-900 focus:border-sky-600 focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none sm:min-h-9"
                     >
                         {patients.map((patient) => (
                             <option key={patient.id} value={patient.id}>

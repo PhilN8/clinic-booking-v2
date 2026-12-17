@@ -94,7 +94,10 @@ export default function AppointmentsPage({
                         title="No appointments found"
                         description={
                             <>
-                                <Link href="/" className="font-medium text-sky-700 hover:underline">
+                                <Link
+                                    href="/"
+                                    className="rounded-sm font-medium text-sky-700 hover:underline focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:outline-none"
+                                >
                                     Browse doctors
                                 </Link>{' '}
                                 to book a 30-minute slot.
@@ -149,7 +152,7 @@ export default function AppointmentsPage({
                                                 <Button
                                                     variant="secondary"
                                                     size="sm"
-                                                    className="border-red-200 text-red-700 hover:bg-red-50"
+                                                    className="border-red-200 text-red-700 hover:bg-red-50 focus-visible:ring-red-200"
                                                     onClick={() => {
                                                         setReschedulingId(null);
                                                         setCancellingId(cancellingId === appt.id ? null : appt.id);

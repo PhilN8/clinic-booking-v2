@@ -2,7 +2,7 @@ import { type ReactNode } from 'react';
 
 export function Table({ children }: { children: ReactNode }) {
     return (
-        <div className="overflow-x-auto">
+        <div className="max-h-[70vh] overflow-auto overscroll-contain">
             <table className="min-w-full divide-y divide-slate-200 text-left text-sm">{children}</table>
         </div>
     );
@@ -10,7 +10,9 @@ export function Table({ children }: { children: ReactNode }) {
 
 export function TableHead({ children }: { children: ReactNode }) {
     return (
-        <thead className="bg-slate-50 text-xs font-semibold tracking-wide text-slate-600 uppercase">{children}</thead>
+        <thead className="sticky top-0 z-10 bg-slate-50 text-xs font-semibold tracking-wide text-slate-600 uppercase">
+            {children}
+        </thead>
     );
 }
 
@@ -19,7 +21,13 @@ export function TableBody({ children }: { children: ReactNode }) {
 }
 
 export function TableRow({ children, className = '' }: { children: ReactNode; className?: string }) {
-    return <tr className={`transition-colors hover:bg-slate-50/70 ${className}`}>{children}</tr>;
+    return (
+        <tr
+            className={`transition-colors hover:bg-slate-50/70 focus-within:bg-slate-50/70 focus-visible:bg-slate-50/70 ${className}`}
+        >
+            {children}
+        </tr>
+    );
 }
 
 export function Th({ children, className = '' }: { children: ReactNode; className?: string }) {

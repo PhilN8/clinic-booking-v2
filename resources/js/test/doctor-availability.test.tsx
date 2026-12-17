@@ -114,7 +114,7 @@ describe('doctor availability', () => {
 
         expect(await screen.findByRole('button', { name: /09:00/ })).toBeTruthy();
 
-        fireEvent.change(screen.getByLabelText('Appointment Date'), { target: { value: '2026-12-23' } });
+        fireEvent.change(screen.getByLabelText('Appointment date'), { target: { value: '2026-12-23' } });
 
         await waitFor(() => {
             expect(replace).toHaveBeenCalledWith({

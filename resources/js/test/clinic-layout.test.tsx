@@ -79,7 +79,12 @@ describe('ClinicLayout', () => {
         const mobileNav = screen.getByRole('navigation', { name: 'Mobile navigation' });
         expect(within(mobileNav).getByRole('link', { name: 'Doctors' })).toBeTruthy();
 
-        await user.click(within(mobileNav).getByRole('link', { name: 'Home' }));
+        await user.keyboard('{Escape}');
+        expect(screen.queryByRole('navigation', { name: 'Mobile navigation' })).toBeNull();
+
+        await user.click(screen.getByRole('button', { name: 'Open navigation' }));
+        const reopenedNav = screen.getByRole('navigation', { name: 'Mobile navigation' });
+        await user.click(within(reopenedNav).getByRole('link', { name: 'Home' }));
         expect(screen.queryByRole('navigation', { name: 'Mobile navigation' })).toBeNull();
 
         const logoutButtons = screen.getAllByRole('button', { name: 'Log out' });
