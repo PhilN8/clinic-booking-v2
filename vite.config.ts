@@ -14,6 +14,7 @@ export default defineConfig(({ mode }) => ({
     },
     test: {
         environment: 'jsdom',
+        pool: 'vmThreads',
         include: ['resources/js/**/*.test.{ts,tsx}'],
         setupFiles: ['./resources/js/test/setup.ts'],
     },

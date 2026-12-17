@@ -104,7 +104,7 @@ describe('admin doctors page', () => {
             .mockResolvedValueOnce(
                 jsonResponse({ error: { code: 'SERVER_ERROR', message: 'Doctors unavailable' } }, 500),
             )
-            .mockResolvedValue(jsonResponse(makeDoctorsResponse([makeDoctor()])));
+            .mockImplementation(async () => jsonResponse(makeDoctorsResponse([makeDoctor()])));
         vi.stubGlobal('fetch', fetchMock);
 
         const user = userEvent.setup();
