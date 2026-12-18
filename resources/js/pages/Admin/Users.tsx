@@ -11,13 +11,14 @@ import { ErrorState, FormError } from '@/components/ui/ErrorState';
 import { Field } from '@/components/ui/Field';
 import { Select } from '@/components/ui/Input';
 import { Pagination } from '@/components/ui/Pagination';
-import { SearchInput } from '@/components/ui/SearchInput';
 import { Table, TableBody, TableHead, TableRow, Td, Th } from '@/components/ui/Table';
 import { useToast } from '@/components/ui/Toast';
 import AdminLayout from '@/layouts/AdminLayout';
 import { ApiError, api } from '@/lib/api';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
-import { type ManagedUser, type PaginatedResponse, type UserRole } from '@/types/clinic';
+import { UsersFilters } from '@/features/admin/users/components/UsersFilters';
+import { type ManagedUser } from '@/features/admin/users/types';
+import { type PaginatedResponse, type UserRole } from '@/types/clinic';
 
 interface AdminUsersProps {
     todayDate: string;
@@ -25,6 +26,13 @@ interface AdminUsersProps {
     maxBookingDays: number;
     clinicTz: string;
 }
+
+const userTableColumns: { key: string; label: string; className?: string }[] = [
+    { key: 'name', label: 'Name' },
+    { key: 'email', label: 'Email' },
+    { key: 'role', label: 'Role' },
+    { key: 'actions', label: 'Actions', className: 'text-right' },
+];
 
 const roleLabels: Record<UserRole, string> = {
     admin: 'Admin',
@@ -45,13 +53,6 @@ function ChangeRoleDialog({ user, onClose }: { user: ManagedUser | null; onClose
 
     const [role, setRole] = useState<UserRole>(user?.role ?? 'patient');
     const [formError, setFormError] = useState<string | null>(null);
-
-    useEffect(() => {
-        if (user) {
-            setRole(user.role);
-            setFormError(null);
-        }
-    }, [user]);
 
     const updateMutation = useMutation({
         mutationFn: (payload: { id: number; role: UserRole }) =>
@@ -122,8 +123,139 @@ function ChangeRoleDialog({ user, onClose }: { user: ManagedUser | null; onClose
     );
 }
 
+function UsersSkeleton() {
+    return (
+        <Card className="p-6" aria-busy="true">
+            <div role="status" className="space-y-3">
+                <p className="text-sm font-medium text-slate-600">Loading users…</p>
+                {Array.from({ length: 2 }, (_, index) => (
+                    <div key={index} className="h-10 animate-pulse rounded-lg bg-slate-100" />
+                ))}
+            </div>
+        </Card>
+    );
+}
+
+function UsersError({ message, onRetry }: { message: string; onRetry: () => void }) {
+    return <ErrorState title="Could not load users" message={message} onRetry={onRetry} />;
+}
+
+function UsersEmpty({ hasFilters, onClearFilters }: { hasFilters: boolean; onClearFilters: () => void }) {
+    return (
+        <EmptyState
+            title="No users found"
+            description={hasFilters ? 'No users match your search or role filter.' : 'No accounts yet.'}
+            action={
+                hasFilters ? (
+                    <Button variant="secondary" size="sm" onClick={onClearFilters}>
+                        Clear filters
+                    </Button>
+                ) : undefined
+            }
+        />
+    );
+}
+
+function UsersTable({
+    rows,
+    meta,
+    onEdit,
+    onPageChange,
+    onPerPageChange,
+}: {
+    rows: ManagedUser[];
+    meta?: PaginatedResponse<ManagedUser>['meta'];
+    onEdit: (user: ManagedUser) => void;
+    onPageChange: (page: number) => void;
+    onPerPageChange: (perPage: number) => void;
+}) {
+    return (
+        <Card className="overflow-hidden">
+            <Table>
+                <TableHead>
+                    <tr>
+                        {userTableColumns.map((column) => (
+                            <Th key={column.key} className={column.className}>
+                                {column.label}
+                            </Th>
+                        ))}
+                    </tr>
+                </TableHead>
+                <TableBody>
+                    {rows.map((user) => (
+                        <TableRow key={user.id}>
+                            <Td className="font-medium text-slate-900">{user.name}</Td>
+                            <Td className="text-slate-600">{user.email}</Td>
+                            <Td>
+                                <Badge variant={roleBadgeVariants[user.role]}>{roleLabels[user.role]}</Badge>
+                            </Td>
+                            <Td className="text-right">
+                                <Button variant="secondary" size="sm" onClick={() => onEdit(user)}>
+                                    Change role
+                                </Button>
+                            </Td>
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
+            {meta && <Pagination meta={meta} onPageChange={onPageChange} onPerPageChange={onPerPageChange} />}
+        </Card>
+    );
+}
+
+interface UsersDataViewProps {
+    isPending: boolean;
+    isError: boolean;
+    error: unknown;
+    refetch: () => void;
+    rows: ManagedUser[];
+    meta?: PaginatedResponse<ManagedUser>['meta'];
+    hasFilters: boolean;
+    onClearFilters: () => void;
+    onEdit: (user: ManagedUser) => void;
+    onPageChange: (page: number) => void;
+    onPerPageChange: (perPage: number) => void;
+}
+
+function UsersDataView({
+    isPending,
+    isError,
+    error,
+    refetch,
+    rows,
+    meta,
+    hasFilters,
+    onClearFilters,
+    onEdit,
+    onPageChange,
+    onPerPageChange,
+}: UsersDataViewProps) {
+    if (isPending) {
+        return <UsersSkeleton />;
+    }
+    if (isError) {
+        return (
+            <UsersError
+                message={error instanceof ApiError ? error.message : 'Unable to load users right now.'}
+                onRetry={refetch}
+            />
+        );
+    }
+    if (rows.length === 0) {
+        return <UsersEmpty hasFilters={hasFilters} onClearFilters={onClearFilters} />;
+    }
+    return (
+        <UsersTable
+            rows={rows}
+            meta={meta}
+            onEdit={onEdit}
+            onPageChange={onPageChange}
+            onPerPageChange={onPerPageChange}
+        />
+    );
+}
+
 export default function AdminUsers({ clinicTz }: AdminUsersProps) {
-    const roleFilterId = useId();
     const [searchInput, setSearchInput] = useState('');
     const debouncedQuery = useDebouncedValue(searchInput.trim(), 150);
     const [roleFilter, setRoleFilter] = useState<UserRole | ''>('');
@@ -134,6 +266,10 @@ export default function AdminUsers({ clinicTz }: AdminUsersProps) {
     useEffect(() => {
         setPage(1);
     }, [debouncedQuery]);
+
+    useEffect(() => {
+        setPage(1);
+    }, [roleFilter]);
 
     const usersQuery = useQuery({
         queryKey: ['admin', 'users', { q: debouncedQuery, role: roleFilter, page, per_page: perPage }],
@@ -163,114 +299,34 @@ export default function AdminUsers({ clinicTz }: AdminUsersProps) {
             <Head title="Users — Admin — Clinic Booking" />
             <AdminLayout title="Users" description="Find accounts and maintain access roles." clinicTz={clinicTz}>
                 <div className="space-y-4">
-                    <Card className="p-4 sm:p-5">
-                        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-end">
-                            <SearchInput
-                                label="Search users"
-                                value={searchInput}
-                                onChange={setSearchInput}
-                                placeholder="Search by name or email"
-                            />
+                    <UsersFilters
+                        searchInput={searchInput}
+                        setSearchInput={setSearchInput}
+                        roleFilter={roleFilter}
+                        setRoleFilter={setRoleFilter}
+                        onClearFilters={clearFilters}
+                        hasFilters={hasFilters}
+                    />
 
-                            <Field label="Filter by role" htmlFor={roleFilterId}>
-                                <Select
-                                    id={roleFilterId}
-                                    value={roleFilter}
-                                    onChange={(event) => {
-                                        setRoleFilter(event.target.value as UserRole | '');
-                                        setPage(1);
-                                    }}
-                                >
-                                    <option value="">All roles</option>
-                                    <option value="admin">Admin</option>
-                                    <option value="doctor">Doctor</option>
-                                    <option value="patient">Patient</option>
-                                </Select>
-                            </Field>
-
-                            {hasFilters && (
-                                <Button variant="secondary" onClick={clearFilters}>
-                                    Clear filters
-                                </Button>
-                            )}
-                        </div>
-                    </Card>
-
-                    {usersQuery.isPending ? (
-                        <Card className="p-6" aria-busy="true">
-                            <div role="status" className="space-y-3">
-                                <p className="text-sm font-medium text-slate-600">Loading users…</p>
-                                <div className="h-10 animate-pulse rounded-lg bg-slate-100" />
-                                <div className="h-10 animate-pulse rounded-lg bg-slate-100" />
-                            </div>
-                        </Card>
-                    ) : usersQuery.isError ? (
-                        <ErrorState
-                            title="Could not load users"
-                            message={
-                                usersQuery.error instanceof ApiError
-                                    ? usersQuery.error.message
-                                    : 'Unable to load users right now.'
-                            }
-                            onRetry={() => void usersQuery.refetch()}
-                        />
-                    ) : rows.length === 0 ? (
-                        <EmptyState
-                            title="No users found"
-                            description={hasFilters ? 'No users match your search or role filter.' : 'No accounts yet.'}
-                            action={
-                                hasFilters ? (
-                                    <Button variant="secondary" size="sm" onClick={clearFilters}>
-                                        Clear filters
-                                    </Button>
-                                ) : undefined
-                            }
-                        />
-                    ) : (
-                        <Card className="overflow-hidden">
-                            <Table>
-                                <TableHead>
-                                    <tr>
-                                        <Th>Name</Th>
-                                        <Th>Email</Th>
-                                        <Th>Role</Th>
-                                        <Th className="text-right">Actions</Th>
-                                    </tr>
-                                </TableHead>
-                                <TableBody>
-                                    {rows.map((user) => (
-                                        <TableRow key={user.id}>
-                                            <Td className="font-medium text-slate-900">{user.name}</Td>
-                                            <Td className="text-slate-600">{user.email}</Td>
-                                            <Td>
-                                                <Badge variant={roleBadgeVariants[user.role]}>
-                                                    {roleLabels[user.role]}
-                                                </Badge>
-                                            </Td>
-                                            <Td className="text-right">
-                                                <Button variant="secondary" size="sm" onClick={() => setEditing(user)}>
-                                                    Change role
-                                                </Button>
-                                            </Td>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                            {meta && (
-                                <Pagination
-                                    meta={meta}
-                                    onPageChange={setPage}
-                                    onPerPageChange={(nextPerPage) => {
-                                        setPerPage(nextPerPage);
-                                        setPage(1);
-                                    }}
-                                />
-                            )}
-                        </Card>
-                    )}
+                    <UsersDataView
+                        isPending={usersQuery.isPending}
+                        isError={usersQuery.isError}
+                        error={usersQuery.error}
+                        refetch={() => void usersQuery.refetch()}
+                        rows={rows}
+                        meta={meta}
+                        hasFilters={hasFilters}
+                        onClearFilters={clearFilters}
+                        onEdit={(user) => setEditing(user)}
+                        onPageChange={setPage}
+                        onPerPageChange={(nextPerPage) => {
+                            setPerPage(nextPerPage);
+                            setPage(1);
+                        }}
+                    />
                 </div>
 
-                <ChangeRoleDialog user={editing} onClose={() => setEditing(null)} />
+                <ChangeRoleDialog key={editing?.id ?? 'none'} user={editing} onClose={() => setEditing(null)} />
             </AdminLayout>
         </>
     );

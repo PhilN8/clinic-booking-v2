@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ErrorState } from '@/components/ui/ErrorState';
 import AdminLayout from '@/layouts/AdminLayout';
 import { api } from '@/lib/api';
-import { type AdminOverviewData, type AdminTrendPoint } from '@/types/clinic';
+import { type AdminOverviewData, type AdminTrendPoint } from '@/features/admin/overview/types';
 
 interface OverviewProps {
     todayDate: string;
