@@ -16,8 +16,9 @@ import { useToast } from '@/components/ui/Toast';
 import AdminLayout from '@/layouts/AdminLayout';
 import { ApiError, api } from '@/lib/api';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
-import { AdminUsersFilters } from '@/pages/Admin/AdminUsersFilters';
-import { type ManagedUser, type PaginatedResponse, type UserRole } from '@/types/clinic';
+import { UsersFilters } from '@/features/admin/users/components/UsersFilters';
+import { type ManagedUser } from '@/features/admin/users/types';
+import { type PaginatedResponse, type UserRole } from '@/types/clinic';
 
 interface AdminUsersProps {
     todayDate: string;
@@ -298,7 +299,7 @@ export default function AdminUsers({ clinicTz }: AdminUsersProps) {
             <Head title="Users — Admin — Clinic Booking" />
             <AdminLayout title="Users" description="Find accounts and maintain access roles." clinicTz={clinicTz}>
                 <div className="space-y-4">
-                    <AdminUsersFilters
+                    <UsersFilters
                         searchInput={searchInput}
                         setSearchInput={setSearchInput}
                         roleFilter={roleFilter}

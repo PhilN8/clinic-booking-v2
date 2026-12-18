@@ -6,7 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { ToastProvider } from '@/components/ui/Toast';
 import AdminAppointments from '@/pages/Admin/Appointments';
-import { type AdminAppointmentRow, type Doctor, type PaginatedResponse, type Patient } from '@/types/clinic';
+import { type AdminAppointmentRow } from '@/features/admin/appointments/types';
+import { type Doctor, type PaginatedResponse, type Patient } from '@/types/clinic';
 
 const { routerPost } = vi.hoisted(() => ({
     routerPost: vi.fn(),

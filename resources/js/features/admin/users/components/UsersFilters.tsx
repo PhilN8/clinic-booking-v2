@@ -7,7 +7,7 @@ import { SearchInput } from '@/components/ui/SearchInput';
 import { Select } from '@/components/ui/Input';
 import { type UserRole } from '@/types/clinic';
 
-interface AdminUsersFiltersProps {
+interface UsersFiltersProps {
     searchInput: string;
     setSearchInput: React.Dispatch<React.SetStateAction<string>>;
     roleFilter: UserRole | '';
@@ -16,14 +16,14 @@ interface AdminUsersFiltersProps {
     hasFilters: boolean;
 }
 
-export function AdminUsersFilters({
+export function UsersFilters({
     searchInput,
     setSearchInput,
     roleFilter,
     setRoleFilter,
     onClearFilters,
     hasFilters,
-}: AdminUsersFiltersProps) {
+}: UsersFiltersProps) {
     const roleFilterId = useId();
 
     return (

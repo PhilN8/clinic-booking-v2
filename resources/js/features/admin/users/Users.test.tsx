@@ -6,7 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { ToastProvider } from '@/components/ui/Toast';
 import AdminUsers from '@/pages/Admin/Users';
-import { type ManagedUser, type PaginatedResponse } from '@/types/clinic';
+import { type ManagedUser } from '@/features/admin/users/types';
+import { type PaginatedResponse } from '@/types/clinic';
 
 const { routerPost } = vi.hoisted(() => ({
     routerPost: vi.fn(),

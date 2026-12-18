@@ -5,7 +5,7 @@ import { type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import AdminOverview from '@/pages/Admin/Overview';
-import { type AdminOverviewData } from '@/types/clinic';
+import { type AdminOverviewData } from '@/features/admin/overview/types';
 
 const { routerPost, replace, pageState } = vi.hoisted(() => ({
     routerPost: vi.fn(),

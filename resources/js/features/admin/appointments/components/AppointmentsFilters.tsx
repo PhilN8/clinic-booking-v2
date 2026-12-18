@@ -7,7 +7,7 @@ import { Input, Select } from '@/components/ui/Input';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { type Doctor } from '@/types/clinic';
 
-interface AdminAppointmentsFiltersProps {
+interface AppointmentsFiltersProps {
     searchInput: string;
     setSearchInput: React.Dispatch<React.SetStateAction<string>>;
     status: string;
@@ -24,7 +24,7 @@ interface AdminAppointmentsFiltersProps {
     hasActiveFilters: boolean;
 }
 
-export function AdminAppointmentsFilters({
+export function AppointmentsFilters({
     searchInput,
     setSearchInput,
     status,
@@ -39,7 +39,7 @@ export function AdminAppointmentsFilters({
     onClearFilters,
     onFilterChanged,
     hasActiveFilters,
-}: AdminAppointmentsFiltersProps) {
+}: AppointmentsFiltersProps) {
     const statusId = useId();
     const doctorId = useId();
     const dateFromId = useId();
